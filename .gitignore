@@ -10,6 +10,10 @@
 *.keystore
 amap-auto-9.1-minimal-integrated-ble/work/
 *.idsig
+*.7z
+**/dist/
+/downloads/
+/amap-auto-9.5-integrated-ble/
 
 # Arduino compilation cache
 .arduino-build*/

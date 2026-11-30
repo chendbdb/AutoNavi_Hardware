@@ -7,23 +7,28 @@
 - 使用 apktool 2.9.3 的 `-r` 模式，不重编 `resources.arsc`。
 - 保留原 APK 的 `HookApplication`、`b90` 签名绕过和 wrapper 广播补丁。
 - 只增加一个进程内 BLE 运行时，不新增 Android Service、Activity 或 Manifest 组件。
-- 不在地图 `SurfaceView` 上叠加控件；通知栏常驻“信号灯蓝牙设置”入口，点击后打开同一 APK 内的设置页。
-- 新安装默认关闭 BLE；启用后连接 ESP32-C3 并发送 `TL1,序号,颜色,秒数`。
+- 在高德「设置 → 其他」页的右上角显示「信号灯蓝牙」，点击打开同一 APK 内的设置弹窗。入口通过识别原生设置页显示，支持 Android 8.0 及以上，适配当前底包的横屏布局。
+- 通知栏保留「信号灯蓝牙设置」入口，便于布局识别不匹配时使用。
+- 新安装默认开启 BLE 转发，启动高德后自动尝试连接 ESP32-C3，并发送 `TL1,序号,颜色,秒数`。设置中手动关闭后会记住选择。
+- 扫描超时、连接失败或断开后，等待 5 秒再次尝试。系统蓝牙关闭或权限尚未授予时，会继续检查，条件满足后自动开始扫描。
 
-构建：
+构建需要 JDK、Android SDK Platform 34、Build Tools 36.0.0 和本地 Android 调试密钥。自行准备相容的 9.1 底包，默认放在仓库根目录。底包和输出 APK 不随源码提交。
 
 ```powershell
-.\build.ps1
+.\build.ps1 -JavaHome 'C:\path\to\jdk' -AndroidSdk 'C:\path\to\Android\Sdk'
 ```
 
 输出：`dist/AMapAuto_9.1.0.600087_minimal_integrated_ble.apk`
 
-工程内仅保留两个运行时源文件：
+运行时源文件包含：
 
 - `BleRuntime.java`：广播解析、BLE 连接、通知入口和设置界面。
+- `SettingsEntry.java`：识别横屏「其他」页并显示蓝牙设置入口。
 - `DiagnoseActivity.java`：复用原 APK 已注册的诊断页面作为设置入口。
 
 `tools/apktool_2.9.3.jar` 是构建依赖，因此随工程保留。`work/` 是可随时删除的临时构建目录。
+
+从内部版本号为 `29000002` 的 9.5 测试版恢复时，构建命令需加上 `-VersionCode 29000003`。覆盖安装要求签名一致。
 
 ## 查看左转、直行、右转车道数据
 
@@ -57,4 +62,4 @@ I/AmapLaneData: 车道数=3 数据=第1条(number=0):左转(icon=16) | 第2条(n
 相同的车道 JSON 只打印一次，避免高德重复广播造成日志刷屏。方向支持左转、
 直行、右转、掉头以及组合车道；未知图标仍会保留原始 `icon` 编号，便于继续适配。
 
-此稳定方案刻意不合并 XML layout，也不向地图 DecorView 添加 View；这两种方式都会影响高德原生地图 Surface。
+设置入口使用单独的应用内弹出窗口，退出「其他」页后收起。

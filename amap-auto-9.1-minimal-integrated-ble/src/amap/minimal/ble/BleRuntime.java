@@ -56,6 +56,9 @@ public final class BleRuntime implements Application.ActivityLifecycleCallbacks 
     private static final String TAG = "AmapMinimalBle";
     private static final String PREFS = "amap_minimal_ble";
     private static final String KEY_ENABLED = "enabled";
+    private static final long RETRY_DELAY_MS = 5000L;
+    private static final long SCAN_TIMEOUT_MS = 12000L;
+    private static final long CONNECT_TIMEOUT_MS = 15000L;
     private static final String ACTION = "AUTONAVI_STANDARD_BROADCAST_SEND";
     private static final int KEY_TYPE_TRAFFIC_LIGHT = 0xEAA9;
     private static final int KEY_TYPE_LANE_INFO = 13012;
@@ -69,12 +72,14 @@ public final class BleRuntime implements Application.ActivityLifecycleCallbacks 
     private final Application app;
     private final SharedPreferences prefs;
     private final Handler handler = new Handler(Looper.getMainLooper());
+    private final SettingsEntry settingsEntry = new SettingsEntry();
     private final AtomicLong sequence = new AtomicLong();
     private BluetoothAdapter adapter;
     private BluetoothLeScanner scanner;
     private BluetoothGatt gatt;
     private BluetoothGattCharacteristic characteristic;
-    private boolean scanning;
+    private ScanCallback activeScan;
+    private boolean startupPermissionRequested;
     private boolean writing;
     private byte[] pending;
     private String lastLanePayload;
@@ -85,6 +90,7 @@ public final class BleRuntime implements Application.ActivityLifecycleCallbacks 
 
     public static synchronized void init(Application app) {
         if (instance != null || app == null) return;
+        if (Build.VERSION.SDK_INT >= 28 && !app.getPackageName().equals(Application.getProcessName())) return;
         instance = new BleRuntime(app);
     }
 
@@ -102,7 +108,7 @@ public final class BleRuntime implements Application.ActivityLifecycleCallbacks 
         Log.i(TAG, "minimal BLE runtime installed; enabled=" + isEnabled());
     }
 
-    private boolean isEnabled() { return prefs.getBoolean(KEY_ENABLED, false); }
+    private boolean isEnabled() { return prefs.getBoolean(KEY_ENABLED, true); }
 
     public static void openSettings(final Activity activity) {
         if (instance == null || activity == null) return;
@@ -283,117 +289,157 @@ public final class BleRuntime implements Application.ActivityLifecycleCallbacks 
         return null;
     }
 
-    private final ScanCallback scanCallback = new ScanCallback() {
+    private final class ConnectionScan extends ScanCallback {
         @Override public void onScanResult(int callbackType, ScanResult result) {
-            if (result == null || result.getDevice() == null) return;
-            stopScan();
-            connect(result.getDevice());
+            handler.post(() -> {
+                if (activeScan != this || !isEnabled() || result == null || result.getDevice() == null) return;
+                stopScan();
+                connect(result.getDevice());
+            });
         }
         @Override public void onScanFailed(int errorCode) {
-            scanning = false;
-            state = "BLE 扫描失败（" + errorCode + "）";
-            updateStatus();
-            retry();
+            handler.post(() -> {
+                if (activeScan != this) return;
+                reconnect("BLE 扫描失败（" + errorCode + "），等待重试");
+            });
         }
-    };
+    }
 
     private final BluetoothGattCallback gattCallback = new BluetoothGattCallback() {
         @Override public void onConnectionStateChange(BluetoothGatt target, int status, int newState) {
-            if (newState == android.bluetooth.BluetoothProfile.STATE_CONNECTED) {
+            handler.post(() -> {
+                if (target != gatt) return;
+                if (status != BluetoothGatt.GATT_SUCCESS
+                        || newState == android.bluetooth.BluetoothProfile.STATE_DISCONNECTED) {
+                    reconnect("ESP32 已断开，等待重连");
+                    return;
+                }
+                if (newState != android.bluetooth.BluetoothProfile.STATE_CONNECTED) return;
                 state = "已连接，正在发现服务…";
                 updateStatus();
-                try { target.discoverServices(); } catch (Throwable t) { reconnect(); }
-            } else {
-                state = "ESP32 已断开，等待重连";
-                updateStatus();
-                reconnect();
-            }
+                try {
+                    if (target.discoverServices()) return;
+                } catch (RuntimeException ignored) {}
+                reconnect("无法发现 BLE 服务，等待重试");
+            });
         }
         @Override public void onServicesDiscovered(BluetoothGatt target, int statusCode) {
-            BluetoothGattService service = statusCode == BluetoothGatt.GATT_SUCCESS
-                    ? target.getService(SERVICE_UUID) : null;
-            characteristic = service == null ? null : service.getCharacteristic(COMMAND_UUID);
-            state = characteristic == null ? "未找到 ESP32 信号灯服务" : "ESP32-C3 已连接";
-            updateStatus();
-            if (characteristic != null) flush(); else reconnect();
+            handler.post(() -> {
+                if (target != gatt) return;
+                BluetoothGattService service = statusCode == BluetoothGatt.GATT_SUCCESS
+                        ? target.getService(SERVICE_UUID) : null;
+                characteristic = service == null ? null : service.getCharacteristic(COMMAND_UUID);
+                if (characteristic == null) {
+                    reconnect("未找到 ESP32 信号灯服务，等待重试");
+                    return;
+                }
+                handler.removeCallbacks(connectionTimeout);
+                state = "ESP32-C3 已连接";
+                updateStatus();
+                flush();
+            });
         }
         @Override public void onCharacteristicWrite(BluetoothGatt target, BluetoothGattCharacteristic value, int statusCode) {
-            writing = false;
-            if (statusCode != BluetoothGatt.GATT_SUCCESS) state = "BLE 写入失败（" + statusCode + "）";
-            updateStatus();
-            flush();
+            handler.post(() -> {
+                if (target != gatt || value != characteristic) return;
+                writing = false;
+                if (statusCode != BluetoothGatt.GATT_SUCCESS) {
+                    reconnect("BLE 写入失败（" + statusCode + "），等待重连");
+                    return;
+                }
+                flush();
+            });
         }
     };
 
     private void ensureConnection() {
-        if (!isEnabled()) return;
-        if (!hasPermissions()) { state = "请授予蓝牙/定位权限"; updateStatus(); return; }
+        if (!isEnabled() || gatt != null || activeScan != null) return;
+        handler.removeCallbacks(retryRunnable);
         if (adapter == null) { state = "设备不支持蓝牙"; updateStatus(); return; }
-        if (!adapter.isEnabled()) { state = "请先开启系统蓝牙"; updateStatus(); return; }
-        if (gatt == null && !scanning) startScan();
+        if (!hasPermissions()) {
+            reconnect("请授予蓝牙/定位权限");
+            return;
+        }
+        if (!adapter.isEnabled()) {
+            reconnect("请先开启系统蓝牙");
+            return;
+        }
+        startScan();
     }
 
     private void startScan() {
         try {
             scanner = adapter.getBluetoothLeScanner();
-            if (scanner == null) return;
+            if (scanner == null) {
+                reconnect("BLE 扫描暂不可用，等待重试");
+                return;
+            }
             ScanFilter filter = new ScanFilter.Builder().setServiceUuid(new ParcelUuid(SERVICE_UUID)).build();
             ScanSettings settings = new ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build();
-            scanning = true;
+            activeScan = new ConnectionScan();
             state = "正在扫描 ESP32 信号灯…";
             updateStatus();
-            scanner.startScan(Collections.singletonList(filter), settings, scanCallback);
-        } catch (Throwable t) {
-            scanning = false;
-            state = "无法启动 BLE 扫描：" + t.getClass().getSimpleName();
-            updateStatus();
+            scanner.startScan(Collections.singletonList(filter), settings, activeScan);
+            handler.postDelayed(connectionTimeout, SCAN_TIMEOUT_MS);
+        } catch (RuntimeException e) {
+            reconnect("无法启动 BLE 扫描，等待重试");
         }
     }
 
     private void stopScan() {
-        if (!scanning) return;
-        scanning = false;
-        try { if (scanner != null) scanner.stopScan(scanCallback); } catch (Throwable ignored) {}
+        handler.removeCallbacks(connectionTimeout);
+        ScanCallback scan = activeScan;
+        activeScan = null;
+        try { if (scan != null && scanner != null) scanner.stopScan(scan); } catch (RuntimeException ignored) {}
+        scanner = null;
     }
 
     private void connect(BluetoothDevice device) {
         try {
-            if (gatt != null) gatt.close();
+            state = "正在连接 ESP32-C3…";
+            updateStatus();
             if (Build.VERSION.SDK_INT >= 23) gatt = device.connectGatt(app, false, gattCallback, BluetoothDevice.TRANSPORT_LE);
             else gatt = device.connectGatt(app, false, gattCallback);
-        } catch (Throwable t) {
-            state = "BLE 连接失败：" + t.getClass().getSimpleName();
-            updateStatus();
-            retry();
-        }
+            if (gatt != null) {
+                handler.postDelayed(connectionTimeout, CONNECT_TIMEOUT_MS);
+                return;
+            }
+        } catch (RuntimeException ignored) {}
+        reconnect("BLE 连接失败，等待重试");
     }
 
-    private void reconnect() {
-        BluetoothGatt old = gatt;
-        gatt = null;
-        characteristic = null;
-        try { if (old != null) old.close(); } catch (Throwable ignored) {}
-        retry();
-    }
-
-    private void retry() {
+    private void reconnect(String message) {
+        closeConnection();
+        state = message;
+        updateStatus();
         handler.removeCallbacks(retryRunnable);
-        if (isEnabled()) handler.postDelayed(retryRunnable, 5000L);
+        if (isEnabled()) handler.postDelayed(retryRunnable, RETRY_DELAY_MS);
     }
 
     private final Runnable retryRunnable = new Runnable() {
         @Override public void run() { ensureConnection(); }
     };
 
+    private final Runnable connectionTimeout = () -> {
+        if (activeScan != null) reconnect("未扫描到 ESP32-C3，等待重试");
+        else if (gatt != null && characteristic == null) reconnect("BLE 连接超时，等待重试");
+    };
+
     private void disconnect() {
         handler.removeCallbacks(retryRunnable);
+        pending = null;
+        closeConnection();
+    }
+
+    private void closeConnection() {
         stopScan();
         BluetoothGatt old = gatt;
         gatt = null;
         characteristic = null;
-        pending = null;
         writing = false;
-        try { if (old != null) { old.disconnect(); old.close(); } } catch (Throwable ignored) {}
+        if (old == null) return;
+        try { old.disconnect(); } catch (RuntimeException ignored) {}
+        try { old.close(); } catch (RuntimeException ignored) {}
     }
 
     private void send(Light light) {
@@ -442,6 +488,7 @@ public final class BleRuntime implements Application.ActivityLifecycleCallbacks 
 
     private void requestPermissions(Activity activity) {
         if (activity == null || Build.VERSION.SDK_INT < 23 || hasPermissions()) return;
+        startupPermissionRequested = true;
         if (usesModernPermissions()) activity.requestPermissions(new String[]{
                 "android.permission.BLUETOOTH_SCAN", "android.permission.BLUETOOTH_CONNECT"}, 9101);
         else activity.requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION}, 9101);
@@ -451,7 +498,10 @@ public final class BleRuntime implements Application.ActivityLifecycleCallbacks 
         String name = activity.getClass().getName();
         if (!"com.autonavi.amapauto.MainMapActivity".equals(name)
                 && !"com.autonavi.auto.MainMapActivity".equals(name)) return;
-        if (isEnabled()) ensureConnection();
+        settingsEntry.start(activity);
+        if (!isEnabled()) return;
+        if (adapter != null && !startupPermissionRequested) requestPermissions(activity);
+        ensureConnection();
     }
 
     private void showDialog(final Activity activity) {
@@ -544,7 +594,7 @@ public final class BleRuntime implements Application.ActivityLifecycleCallbacks 
 
     @Override public void onActivityCreated(Activity a, Bundle b) {}
     @Override public void onActivityStarted(Activity a) {}
-    @Override public void onActivityPaused(Activity a) {}
+    @Override public void onActivityPaused(Activity a) { settingsEntry.stop(a); }
     @Override public void onActivityStopped(Activity a) {}
     @Override public void onActivitySaveInstanceState(Activity a, Bundle b) {}
     @Override public void onActivityDestroyed(Activity a) {}

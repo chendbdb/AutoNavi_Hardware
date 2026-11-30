@@ -1,28 +1,26 @@
 # 高德巡航信号灯 → BLE → ESP32-C3 / ESP32-S3
 
 高德车机版 9.1 在应用进程内接收信号灯广播，并通过 BLE 把灯态发送给 ESP32。
-ESP32-C3 驱动外接三色灯，ESP32-S3 使用开发板自带 RGB 灯。
+ESP32-C3 驱动外接主灯和两路指示灯，ESP32-S3 使用开发板自带 RGB 灯。
 
-* 高德的安装包在发布内
+仓库提交源码和接线说明。既有安装包可查看 [GitHub Releases](https://github.com/chendbdb/AutoNavi_Hardware/releases)。
 
 
 ## 子工程
 
 | 目录 | 用途 |
 | --- | --- |
-| `amap-auto-9.1-minimal-integrated-ble/` | 最终 Android 工程与可安装 APK |
-| `esp32c3-traffic-light/` | Arduino 固件：BLE 外设 + 三色 LED 驱动 |
-| `esp32s3-traffic-light/` | Arduino 固件：BLE 外设 + 板载 RGB 灯 |
-| `amap-auto-cruise-wrapper-20260523.apk` | 构建 Android 集成版所需的 9.1 底包 |
+| [Android 9.1](amap-auto-9.1-minimal-integrated-ble/) | BLE 桥接、设置入口和构建说明 |
+| [ESP32-C3](esp32c3-traffic-light/) | 外接 LED 固件和[接线说明](esp32c3-traffic-light/WIRING.md) |
+| [ESP32-S3](esp32s3-traffic-light/) | 板载 RGB 固件 |
 
 ## 数据链路
 
 1. 高德车机版补丁发送 `AUTONAVI_STANDARD_BROADCAST_SEND`。
-2. 高德进程内的 BLE 运行时仅处理 `KEY_TYPE=0xEAA9`，优先解析 `lightsData`。
+2. BLE 运行时从 `KEY_TYPE=60073` 信号灯广播读取灯态，优先解析 `lightsData`。车道广播独立记录到日志。
 3. 运行时选择广播中的第一盏灯，将状态转换为
    `TL1,<序号>,<R|Y|G|O>,<倒计时>\n`。
-4. ESP32-C3 通过 BLE 接收指令，并保证任意时刻最多只亮一个 LED。
-5. 高德发送清除信号、BLE 断开或数据超时时，三个 LED 全灭。
+4. ESP32 通过 BLE 接收指令。C3 未连接时循环显示主灯，连接后按收到的灯态显示。
 
 ## 快速部署
 
@@ -43,7 +41,7 @@ ESP32-S3 板载 RGB：
 上传；不需要外接 LED
 ```
 
-构建并安装集成版高德：
+按 [Android 构建说明](amap-auto-9.1-minimal-integrated-ble/README.md) 准备底包和工具链，再构建和安装集成版高德：
 
 ```powershell
 cd amap-auto-9.1-minimal-integrated-ble
@@ -51,7 +49,7 @@ cd amap-auto-9.1-minimal-integrated-ble
 adb install -r .\dist\AMapAuto_9.1.0.600087_minimal_integrated_ble.apk
 ```
 
-启动高德后，下拉通知栏并点击“信号灯蓝牙设置”，打开“启用蓝牙转发”。
+启动高德后，打开「设置 → 其他 → 信号灯蓝牙」。也可从通知栏进入。蓝牙转发默认开启，启动自动连接，断线自动重试。
 可先用红、黄、绿、关按钮验证硬件，再开始高德巡航。
 
 修改和重签第三方 APK 可能触发签名校验，也可能受软件许可或当地法规限制；
@@ -66,6 +64,9 @@ adb install -r .\dist\AMapAuto_9.1.0.600087_minimal_integrated_ble.apk
 | GPIO 0 | 红灯正极 |
 | GPIO 1 | 绿灯正极 |
 | GPIO 2 | 黄灯正极 |
-| GND | 三个 LED 负极 |
+| GPIO 3 | LED3 红灯正极，主绿灯时亮 |
+| GPIO 4 | LED4 绿灯正极，主红灯时亮 |
+| GPIO 21 | 模式按钮，按下接 GND |
+| GND | LED 负极和按钮公共地 |
 
 如果是共阳极模块，把固件中的 `ACTIVE_HIGH` 改成 `false`。不要让裸 LED 不经限流电阻直连。

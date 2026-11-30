@@ -1,13 +1,16 @@
 param(
     [string] $InputApk = "..\amap-auto-cruise-wrapper-20260523.apk",
-    [string] $OutputApk = ".\dist\AMapAuto_9.1.0.600087_minimal_integrated_ble.apk"
+    [string] $OutputApk = ".\dist\AMapAuto_9.1.0.600087_minimal_integrated_ble.apk",
+    [ValidateRange(29000001, 2100000000)]
+    [int] $VersionCode = 29000001,
+    [string] $JavaHome = "D:\Soft\Android\Android Studio\jbr",
+    [string] $AndroidSdk = "D:\Soft\Android\AndroidSDK"
 )
 
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
-$javaHome = "D:\Soft\Android\Android Studio\jbr"
 $env:JAVA_HOME = $javaHome
-$sdk = "D:\Soft\Android\AndroidSDK"
+$sdk = $AndroidSdk
 $apktool = Join-Path $root "tools\apktool_2.9.3.jar"
 $androidJar = Join-Path $sdk "platforms\android-34\android.jar"
 $buildTools = Join-Path $sdk "build-tools\36.0.0"
@@ -37,7 +40,7 @@ if ($LASTEXITCODE) { throw "apktool decode failed" }
 $manifest = Join-Path $decoded "AndroidManifest.xml"
 $manifestBytes = [IO.File]::ReadAllBytes($manifest)
 $oldCode = [BitConverter]::GetBytes([int]25000001)
-$newCode = [BitConverter]::GetBytes([int]29000001)
+$newCode = [BitConverter]::GetBytes($VersionCode)
 $matches = New-Object System.Collections.Generic.List[int]
 for ($i = 0; $i -le $manifestBytes.Length - 4; $i++) {
     if ($manifestBytes[$i] -eq $oldCode[0] -and $manifestBytes[$i + 1] -eq $oldCode[1] -and
