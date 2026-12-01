@@ -12,7 +12,9 @@
 - 新安装默认开启 BLE 转发，启动高德后自动尝试连接 ESP32-C3，并发送 `TL1,序号,颜色,秒数`。设置中手动关闭后会记住选择。
 - 扫描超时、连接失败或断开后，等待 5 秒再次尝试。系统蓝牙关闭或权限尚未授予时，会继续检查，条件满足后自动开始扫描。
 
-构建需要 JDK、Android SDK Platform 34、Build Tools 36.0.0 和本地 Android 调试密钥。自行准备相容的 9.1 底包，默认放在仓库根目录。底包和输出 APK 不随源码提交。
+构建需要 JDK、Android SDK Platform 34、Build Tools 34.0.0 或更新版本，以及本地 Android 调试密钥。脚本会从 Android SDK 环境变量、`adb` 的安装位置和常见目录查找 SDK，并选择已安装的最新兼容 Build Tools。也可以用 `-BuildToolsVersion` 指定版本。
+
+准备相容的 9.1 底包。脚本依次查找仓库根目录和同级的 `GaoDe` 目录，也可以用 `-InputApk` 指定文件。底包和输出 APK 不随源码提交。
 
 ```powershell
 .\build.ps1 -JavaHome 'C:\path\to\jdk' -AndroidSdk 'C:\path\to\Android\Sdk'
@@ -26,7 +28,7 @@
 - `SettingsEntry.java`：识别横屏「其他」页并显示蓝牙设置入口。
 - `DiagnoseActivity.java`：复用原 APK 已注册的诊断页面作为设置入口。
 
-`tools/apktool_2.9.3.jar` 是构建依赖，因此随工程保留。`work/` 是可随时删除的临时构建目录。
+`tools/apktool_2.9.3.jar` 是构建依赖，因此随工程保留。每次构建在 `work/` 下创建独立目录，构建结束后可删除以释放空间。
 
 从内部版本号为 `29000002` 的 9.5 测试版恢复时，构建命令需加上 `-VersionCode 29000003`。覆盖安装要求签名一致。
 

@@ -2,10 +2,9 @@
 #include <BLEDevice.h>
 #include <BLEServer.h>
 #include <BLEUtils.h>
-#include <atomic>
 #include <esp_log.h>
 #include <freertos/FreeRTOS.h>
-#include <freertos/task.h>
+#include <freertos/semphr.h>
 
 // ---------- ESP32-C3 引脚 ----------
 constexpr uint8_t RED_PIN    = 0;
@@ -23,6 +22,7 @@ constexpr uint32_t GREEN_BLINK_PERIOD_MS = 500;
 constexpr uint32_t YELLOW_BLINK_PERIOD_MS = 1000;
 constexpr uint32_t IDLE_CYCLE_STEP_MS = 500;
 constexpr uint32_t BUTTON_DEBOUNCE_MS = 30;
+constexpr uint32_t ADVERTISING_RESTART_DELAY_MS = 500;
 constexpr int BLINK_COUNTDOWN_SECONDS = 3;
 
 constexpr char DEVICE_NAME[] = "AMAP-TRAFFIC-LIGHT";
@@ -30,9 +30,13 @@ constexpr char SERVICE_UUID[] = "7d9b0001-9f30-4b51-9d4f-7a1b3e1a0001";
 constexpr char COMMAND_UUID[] = "7d9b0002-9f30-4b51-9d4f-7a1b3e1a0001";
 
 BLEServer* bleServer = nullptr;
-std::atomic<bool> clientConnected{false};
-std::atomic<bool> advertisingRestartPending{false};
-std::atomic<bool> buttonOverride{false};
+// BLE 回调和 loop 使用同一把锁保护连接、序号、计时和灯态。
+StaticSemaphore_t signalMutexStorage;
+SemaphoreHandle_t signalMutex;
+bool clientConnected = false;
+bool advertisingRestartPending = false;
+uint32_t disconnectedAt = 0;
+bool buttonOverride = false;
 uint32_t lastCommandAt = 0;
 uint32_t lastSequence = 0;
 char currentColor = 'O';
@@ -89,7 +93,7 @@ void setSignal(char color, int countdown) {
   currentCountdown = countdown < 0 ? 0 : countdown;
   blinkVisible = true;
   lastBlinkAt = millis();
-  if (!buttonOverride.load()) showLight(currentColor, true);
+  if (!buttonOverride) showLight(currentColor, true);
 }
 
 void updateButtonOverride() {
@@ -105,12 +109,12 @@ void updateButtonOverride() {
   stableButtonState = reading;
 
   if (stableButtonState == LOW) {
-    buttonOverride.store(true);
+    buttonOverride = true;
     showButtonOverride();
     return;
   }
 
-  buttonOverride.store(false);
+  buttonOverride = false;
   blinkVisible = true;
   lastBlinkAt = now;
   lastCommandAt = now;
@@ -145,28 +149,17 @@ void updateBlink() {
 }
 
 void updateDisconnectedCycle() {
-  if (clientConnected.load()) return;
-
   const uint32_t now = millis();
   if (idleCycleStarted && now - lastIdleStepAt < IDLE_CYCLE_STEP_MS) return;
-  if (clientConnected.load()) return;
 
   static constexpr char IDLE_COLORS[] = {'R', 'Y', 'G'};
   showLight(IDLE_COLORS[idleStep], true);
-  if (clientConnected.load()) {
-    showLight('O', false);
-    idleCycleStarted = false;
-    return;
-  }
   idleStep = (idleStep + 1) % 3;
   idleCycleStarted = true;
   lastIdleStepAt = now;
 }
 
 bool parseAndApply(const char* command) {
-  // 按钮按住时进入本地显示模式，忽略 BLE 指令且不打印错误。
-  if (buttonOverride.load()) return true;
-
   char prefix[4] = {};
   unsigned long sequence = 0;
   char color = '\0';
@@ -195,43 +188,47 @@ bool parseAndApply(const char* command) {
 
 class ServerCallbacks final : public BLEServerCallbacks {
   void onConnect(BLEServer*) override {
-    clientConnected.store(true);
+    xSemaphoreTake(signalMutex, portMAX_DELAY);
+    clientConnected = true;
+    advertisingRestartPending = false;
     lastSequence = 0;
     lastCommandAt = millis();
     idleCycleStarted = false;
     setSignal('O', 0);
+    xSemaphoreGive(signalMutex);
     Serial.println("BLE client connected");
   }
 
-  void onDisconnect(BLEServer* server) override {
-    clientConnected.store(false);
-    advertisingRestartPending.store(true);
+  void onDisconnect(BLEServer*) override {
+    xSemaphoreTake(signalMutex, portMAX_DELAY);
+    clientConnected = false;
+    advertisingRestartPending = true;
+    disconnectedAt = millis();
     idleStep = 0;
     idleCycleStarted = false;
     setSignal('O', 0);
+    xSemaphoreGive(signalMutex);
     Serial.println("BLE client disconnected");
   }
 };
 
 class CommandCallbacks final : public BLECharacteristicCallbacks {
   void onWrite(BLECharacteristic* characteristic) override {
-    String val = characteristic->getValue();
-    if (val.length() == 0) return;
+    const auto value = characteristic->getValue();
+    if (value.length() == 0) return;
+    String command(value.c_str());
+    command.trim();
 
-    // 独立任务解析，避免阻塞 BLE 回调。
-    xTaskCreate([](void* arg) {
-      String cmd = *(String*)arg;
-      delete (String*)arg;
-      cmd.trim();
-      parseAndApply(cmd.c_str());
-      vTaskDelete(nullptr);
-    }, "cmdParse", 2048, new String(val), 1, nullptr);
+    xSemaphoreTake(signalMutex, portMAX_DELAY);
+    if (clientConnected && !buttonOverride) parseAndApply(command.c_str());
+    xSemaphoreGive(signalMutex);
   }
 };
 
 void setup() {
   Serial.begin(115200);
   esp_log_level_set("*", ESP_LOG_ERROR);
+  signalMutex = xSemaphoreCreateMutexStatic(&signalMutexStorage);
 
   pinMode(RED_PIN, OUTPUT);
   pinMode(YELLOW_PIN, OUTPUT);
@@ -261,34 +258,31 @@ void setup() {
   adv->start();
 
   Serial.printf("BLE广播开启 设备名：%s\n", DEVICE_NAME);
-  Serial.println("引脚：主红=0 主绿=1 主黄=2 对向红LED3=3 对向绿LED4=4 按钮=21");
+  Serial.printf("引脚：主红=%d 主黄=%d 主绿=%d 对向红LED3=%d 对向绿LED4=%d 按钮=%d\n",
+                RED_PIN, YELLOW_PIN, GREEN_PIN, LED3, LED4, BUTTON_PIN);
 }
 
 void loop() {
+  xSemaphoreTake(signalMutex, portMAX_DELAY);
   updateButtonOverride();
-  if (buttonOverride.load()) {
-    delay(10);
-    return;
-  }
+  const bool restartAdvertising = advertisingRestartPending &&
+      millis() - disconnectedAt >= ADVERTISING_RESTART_DELAY_MS;
+  if (restartAdvertising) advertisingRestartPending = false;
 
-  if (advertisingRestartPending.load()) {
-    advertisingRestartPending.store(false);
-    xTaskCreate([](void*) {
-      vTaskDelay(pdMS_TO_TICKS(500));
-      bleServer->startAdvertising();
-      vTaskDelete(nullptr);
-    }, "restartAdv", 1024, nullptr, 1, nullptr);
-  }
-
-  if (clientConnected.load() && currentColor != 'O') {
-    if (millis() - lastCommandAt > COMMAND_TIMEOUT_MS) {
-      Serial.println("指令超时，全部关灯");
-      setSignal('O', 0);
+  if (!buttonOverride) {
+    if (clientConnected) {
+      if (currentColor != 'O' && millis() - lastCommandAt > COMMAND_TIMEOUT_MS) {
+        Serial.println("指令超时，全部关灯");
+        setSignal('O', 0);
+      }
+      updateBlink();
+    } else {
+      updateDisconnectedCycle();
     }
   }
+  xSemaphoreGive(signalMutex);
 
-  if (clientConnected.load()) updateBlink();
-  else updateDisconnectedCycle();
-
+  // 调用 BLE 栈时释放锁，避免和 BLE 回调互相等待。
+  if (restartAdvertising) bleServer->startAdvertising();
   delay(10);
 }

@@ -15,7 +15,7 @@
 - 松开 GPIO21 按钮：立即恢复按下前的灯态，并继续处理 BLE 指令。
 - 按住期间收到的 BLE 指令会被安静忽略，不输出指令错误日志。
 
-默认引脚和接线图见 [ESP32-C3 接线说明](WIRING.md)。通过 USB OTG 烧录可使用[独立烧录 App](https://0tttt.com/#flash)。
+默认引脚和接线图见 [ESP32-C3 接线说明](WIRING.md)。通过 USB OTG 烧录时，在[转发 App](https://0tttt.com/#amap95)内打开「USB 烧录 ESP32-C3」。[合并镜像下载](https://github.com/chendbdb/AutoNavi_Hardware/releases/download/v1.1.0/esp32c3-traffic-light.merged.bin)。
 
 ## Arduino IDE 部署
 

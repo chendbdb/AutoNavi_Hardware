@@ -1,0 +1,26 @@
+<resources>
+    <string name="button_flasher">USB 烧录 ESP32-C3</string>
+    <string name="app_name">高德信号灯 BLE 桥接</string>
+    <string name="header_eyebrow">AMAP  ·  BLE BRIDGE</string>
+    <string name="header_title">高德信号灯桥接</string>
+    <string name="header_device">ESP32-C3</string>
+    <string name="header_description">自动识别高德灯态，通过低功耗蓝牙同步到实体信号灯。</string>
+    <string name="section_bridge">桥接控制</string>
+    <string name="bridge_hint">启动后将保持广播接收与 BLE 自动重连。</string>
+    <string name="button_start">启动桥接</string>
+    <string name="button_stop">停止</string>
+    <string name="section_test">硬件测试</string>
+    <string name="test_hint">直接向已连接的 ESP32 发送颜色命令。</string>
+    <string name="button_red">●  红灯</string>
+    <string name="button_yellow">●  黄灯</string>
+    <string name="button_green">●  绿灯</string>
+    <string name="button_off">○  全灭</string>
+    <string name="section_status">运行状态</string>
+    <string name="status_idle">尚未启动</string>
+    <string name="status_stopped">桥接已停止</string>
+    <string name="status_permission_denied">权限被拒绝，BLE 无法运行</string>
+    <string name="section_raw">广播数据</string>
+    <string name="raw_hint">用于现场核对高德原始 extras。</string>
+    <string name="raw_waiting">等待高德信号灯广播…</string>
+    <string name="permission_start_first">请先启动桥接并完成蓝牙授权</string>
+</resources>

@@ -1,42 +1,23 @@
-# 高德巡航信号灯 → BLE → ESP32-C3 / ESP32-S3
+# 高德蓝牙红绿灯
 
-高德车机版 9.1 在应用进程内接收信号灯广播，并通过 BLE 把灯态发送给 ESP32。
-ESP32-C3 驱动外接主灯和两路指示灯，ESP32-S3 使用开发板自带 RGB 灯。
+把高德车机版的灯色和倒计时通过 BLE 转发给 ESP32-C3 外接信号灯。
 
-仓库提交源码和接线说明。既有安装包可查看 [GitHub Releases](https://github.com/chendbdb/AutoNavi_Hardware/releases)。
+| 方案 | 安装与下载 | 源码与说明 |
+| --- | --- | --- |
+| 9.1 内置蓝牙红绿灯版 | [9.1 BLE 集成版 APK](https://github.com/chendbdb/AutoNavi_Hardware/releases/download/gg/9.1.apk) | [9.1 构建说明](amap-auto-9.1-minimal-integrated-ble/README.md) |
+| 9.5 原版 + 红绿灯转发 App | [高德官方下载页](https://www.amapauto.com/download) · [转发 App（含 USB 烧录）](https://github.com/chendbdb/AutoNavi_Hardware/releases/download/v1.1.0/AMap-BLE-Bridge-C3-v1.1.0.apk) | [安装、试灯和构建说明](android-amap-ble-bridge/README.md) |
+| ESP32-C3 固件 | [4 MiB 合并固件](https://github.com/chendbdb/AutoNavi_Hardware/releases/download/v1.1.0/esp32c3-traffic-light.merged.bin) | [固件说明](esp32c3-traffic-light/README.md) · [接线图](esp32c3-traffic-light/WIRING.md) |
 
+## 9.1 内置蓝牙红绿灯版
 
-## 子工程
+给 ESP32-C3 上电。安装集成版后，在高德「设置 → 其他 → 信号灯蓝牙」或通知栏打开设置，授权蓝牙，连接并试灯。9.1 集成版与 9.5 原版的包名相同，切换前先备份需要保留的数据。覆盖安装取决于签名和内部版本号。
 
-| 目录 | 用途 |
-| --- | --- |
-| [Android 9.1](amap-auto-9.1-minimal-integrated-ble/) | BLE 桥接、设置入口和构建说明 |
-| [信号灯固件烧录](https://0tttt.com/) | 独立 Android App，使用 USB OTG 烧录 C3 和 S3 |
-| [ESP32-C3](esp32c3-traffic-light/) | 外接 LED 固件和[接线说明](esp32c3-traffic-light/WIRING.md) |
-| [ESP32-S3](esp32s3-traffic-light/) | 板载 RGB 固件 |
+## 9.5 原版 + 转发 App
 
-## 数据链路
+安装高德官网发布的 9.5 和独立转发 App。打开转发 App，允许蓝牙扫描所需的权限，点「启动桥接」。连接 ESP32-C3 后打开高德开始导航或巡航。现有实机记录确认原版 9.5 可发送标准单灯倒计时，能否收到取决于导航场景和路口数据覆盖。
 
-1. 高德车机版补丁发送 `AUTONAVI_STANDARD_BROADCAST_SEND`。
-2. BLE 运行时从 `KEY_TYPE=60073` 信号灯广播读取灯态，优先解析 `lightsData`。车道广播独立记录到日志。
-3. 运行时选择广播中的第一盏灯，将状态转换为
-   `TL1,<序号>,<R|Y|G|O>,<倒计时>\n`。
-4. ESP32 通过 BLE 接收指令。C3 未连接时循环显示主灯，连接后按收到的灯态显示。
+## ESP32-C3 固件
 
-## 快速部署
+主红、黄、绿灯分别接 GPIO0、GPIO1、GPIO2。需要刷写时，在转发 App 里打开「USB 烧录 ESP32-C3」，使用支持 USB OTG 的 Android 设备烧录内置镜像，或导入合并固件。
 
-手机或车机通过 USB OTG 烧录时，使用[独立烧录 App](https://0tttt.com/#flash)。使用 Arduino IDE 时，参照 [C3 固件说明](esp32c3-traffic-light/README.md)或 [S3 固件说明](esp32s3-traffic-light/README.md)。
-
-按 [Android 构建说明](amap-auto-9.1-minimal-integrated-ble/README.md) 准备底包和工具链，再构建和安装集成版高德：
-
-```powershell
-cd amap-auto-9.1-minimal-integrated-ble
-.\build.ps1
-adb install -r .\dist\AMapAuto_9.1.0.600087_minimal_integrated_ble.apk
-```
-
-启动高德后，打开「设置 → 其他 → 信号灯蓝牙」。也可从通知栏进入。蓝牙转发默认开启，启动自动连接，断线自动重试。
-可先用红、黄、绿、关按钮验证硬件，再开始高德巡航。
-
-修改和重签第三方 APK 可能触发签名校验，也可能受软件许可或当地法规限制；
-请只处理你有权修改的安装包，并先备份。
+[在线文档](https://0tttt.com/) · [GitHub Releases](https://github.com/chendbdb/AutoNavi_Hardware/releases)

@@ -1,0 +1,18 @@
+<resources>
+    <color name="page">#F3F6F4</color>
+    <color name="card">#FFFFFF</color>
+    <color name="ink">#17231E</color>
+    <color name="muted">#68766F</color>
+    <color name="green">#087A4B</color>
+    <color name="green_dark">#075D3C</color>
+    <color name="green_soft">#E5F4EC</color>
+    <color name="border">#DCE5E0</color>
+    <color name="red_soft">#FFE9E8</color>
+    <color name="red_text">#C83232</color>
+    <color name="yellow_soft">#FFF4D6</color>
+    <color name="yellow_text">#8A5B00</color>
+    <color name="off_soft">#EEF1EF</color>
+    <color name="off_text">#56635D</color>
+    <color name="raw_background">#F5F7F6</color>
+    <color name="ripple">#22000000</color>
+</resources>
