@@ -15,6 +15,8 @@
         <a href="#amap91">9.1 内置蓝牙版</a>
         <a href="#amap95">9.5 原版与转发 App</a>
         <a href="#c3">ESP32-C3 固件</a>
+        <a href="#flasher">独立烧录工具</a>
+        <a href="./wiring.html">接线图与模块</a>
         <a href="#troubleshooting">排查与验证</a>
       </nav>
     </aside>
@@ -57,7 +59,7 @@
         <p>4 MiB 合并镜像。原三只主灯继续显示与旧版 <code>TL1</code> 相同的代表灯。新版桥接与新版固件连接后，可接收左转、直行、右转灯组。灯组是否齐全取决于高德广播。</p>
         <div class="actions">
           <a class="button primary" href="https://github.com/chendbdb/AutoNavi_Hardware/releases/download/v1.2.1/esp32c3-cruise-74hc595.merged.bin">下载 C3 合并固件 v1.2.1</a>
-          <a class="button" href="https://github.com/chendbdb/AutoNavi_Hardware/blob/v1.2.1/esp32c3-traffic-light/WIRING.md">完整接线图</a>
+          <a class="button" href="./wiring.html">完整接线图</a>
           <a class="button" href="https://github.com/chendbdb/AutoNavi_Hardware/releases/download/v1.2.1/SHA256SUMS.txt">SHA-256 校验</a>
         </div>
         <div class="table-wrap">
@@ -81,6 +83,21 @@
           <li>用 USB OTG 数据线连接手机和开发板，打开转发 App 内的烧录工具，刷新 USB 设备并检测芯片。</li>
           <li>选择内置 C3 固件，或导入上面的合并镜像。导入镜像从 <code>0x0</code> 写入，覆盖范围内的原数据可能被擦除。</li>
           <li>开始烧录并授权 USB，等待「Flash 校验通过」，再按 RESET 或 EN 重启。</li>
+        </ol>
+      </section>
+      <section id="flasher">
+        <h2>独立烧录工具 v1.0.5</h2>
+        <p>支持 Android 6.0 及以上和 USB OTG。内置 ESP32-C3 v1.2.1 固件，也可导入同版 4 MiB 合并镜像。原三灯按原接线工作，可另接 MCP23017 扩展灯、蜂鸣器和 74HC595 数码管。</p>
+        <p>此前官网下载的独立烧录工具与新版签名不同，已安装旧工具时，先卸载「信号灯固件烧录」，再安装 v1.0.5。</p>
+        <div class="actions">
+          <a class="button primary" href="./files/TrafficLightFirmwareFlasher.apk">下载独立烧录工具 v1.0.5</a>
+          <a class="button" href="./files/TrafficLightFirmwareFlasher.apk.sha256">烧录工具 SHA-256</a>
+          <a class="button" href="./wiring.html">查看接线说明</a>
+        </div>
+        <ol>
+          <li>打开工具，用 USB OTG 数据线连接 C3，刷新设备并检测芯片。</li>
+          <li>选择「内置 C3 v1.2.1 · 三灯与扩展」，或导入上方的 C3 合并固件。</li>
+          <li>点击开始烧录，等待「Flash 校验通过」，按 RESET 或 EN 重启。</li>
         </ol>
       </section>
       <section id="troubleshooting">

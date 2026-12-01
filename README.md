@@ -7,6 +7,7 @@
 | 9.1 内置蓝牙红绿灯版 | [9.1 BLE 集成版 APK](https://github.com/chendbdb/AutoNavi_Hardware/releases/download/gg/9.1.apk) | [9.1 构建说明](amap-auto-9.1-minimal-integrated-ble/README.md) |
 | 9.5 原版 + 红绿灯转发 App | [高德官方下载页](https://www.amapauto.com/download) · [转发 App v1.2.1（含 USB 烧录）](https://github.com/chendbdb/AutoNavi_Hardware/releases/download/v1.2.1/AMap-BLE-Bridge-C3-v1.2.1.apk) | [安装、试灯和构建说明](android-amap-ble-bridge/README.md) |
 | ESP32-C3 固件 | [4 MiB 合并固件 v1.2.1](https://github.com/chendbdb/AutoNavi_Hardware/releases/download/v1.2.1/esp32c3-cruise-74hc595.merged.bin) | [固件说明](esp32c3-traffic-light/README.md) · [接线图](esp32c3-traffic-light/WIRING.md) |
+| 独立 USB 烧录工具 | [v1.0.5 APK](https://0tttt.com/files/TrafficLightFirmwareFlasher.apk) | 内置 C3 v1.2.1 · [官网接线图](https://0tttt.com/wiring.html) |
 
 ## 9.1 内置蓝牙红绿灯版
 

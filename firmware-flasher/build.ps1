@@ -7,6 +7,7 @@ param(
     }),
     [string]$BuildToolsVersion = '36.0.0',
     [string]$ArduinoCli,
+    [string]$Firmware,
     [string]$Keystore = "$env:USERPROFILE/.android/debug.keystore"
 )
 
@@ -28,7 +29,7 @@ $classes = Join-Path $temp 'classes'
 $dex = Join-Path $temp 'dex'
 New-Item -ItemType Directory -Force $temp, $dist, $classes, $dex | Out-Null
 
-if (!$ArduinoCli) {
+if (!$Firmware -and !$ArduinoCli) {
     $ArduinoCli = Join-Path $temp 'arduino-cli.exe'
     if (!(Test-Path -LiteralPath $ArduinoCli)) {
         $ArduinoCli = (Get-Command 'arduino-cli' -CommandType Application -ErrorAction Stop).Source
@@ -37,9 +38,12 @@ if (!$ArduinoCli) {
 $repo = Split-Path -Parent $PSScriptRoot
 $sketch = 'esp32c3-traffic-light'
 $firmwareBuild = Join-Path $temp 'esp32c3'
-Run-Tool $ArduinoCli @('compile', '--fqbn', 'esp32:esp32:esp32c3',
-    '--build-path', $firmwareBuild, (Join-Path $repo $sketch))
-$firmware = Join-Path $firmwareBuild "$sketch.ino.merged.bin"
+if (!$Firmware) {
+    Run-Tool $ArduinoCli @('compile', '--fqbn', 'esp32:esp32:esp32c3',
+        '--build-path', $firmwareBuild, (Join-Path $repo $sketch))
+    $Firmware = Join-Path $firmwareBuild "$sketch.ino.merged.bin"
+}
+$firmware = (Resolve-Path -LiteralPath $Firmware).Path
 if ((Get-Item -LiteralPath $firmware).Length -ne 4MB) {
     throw 'Expected a 4 MB merged firmware image for ESP32-C3'
 }

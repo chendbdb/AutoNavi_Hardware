@@ -181,7 +181,7 @@ public final class MainActivity extends Activity {
         add(usbCard, label("若连接下载模式失败，按住 BOOT，按一下 RESET，再松开 BOOT 后重试。", 14, MUTED, false), 9);
 
         LinearLayout firmwareCard = card(page, "固件");
-        selectC3 = button("内置 C3 · 外接灯", false);
+        selectC3 = button("内置 C3 v1.2.1 · 三灯与扩展", false);
         selectC3.setOnClickListener(view -> loadFirmware(FirmwareImage.Chip.C3, null));
         add(firmwareCard, selectC3, 10);
         selectFile = button("导入合并固件 .bin", false);
@@ -287,7 +287,7 @@ public final class MainActivity extends Activity {
         worker.execute(() -> {
             try {
                 String name = bundled == null ? displayName(uri)
-                        : "内置 " + bundled.label + (bundled == FirmwareImage.Chip.C3 ? " 外接灯" : " 板载 RGB");
+                        : "内置 " + bundled.label + " v1.2.1 三灯与扩展";
                 try (InputStream input = bundled == null ? getContentResolver().openInputStream(uri)
                         : getAssets().open("firmware/" + bundled.asset + ".merged.bin")) {
                     if (input == null) throw new IOException("无法读取固件文件");
