@@ -1,5 +1,7 @@
 package com.example.amapblebridge;
 
+import amap.traffic.CruiseLights;
+
 import java.util.Locale;
 
 public final class TrafficLight {
@@ -12,11 +14,17 @@ public final class TrafficLight {
     public final Color color;
     public final int countdown;
     public final int sourceStatus;
+    final CruiseLights cruise;
 
     public TrafficLight(Color color, int countdown, int sourceStatus) {
+        this(color, countdown, sourceStatus, null);
+    }
+
+    TrafficLight(Color color, int countdown, int sourceStatus, CruiseLights cruise) {
         this.color = color;
         this.countdown = Math.max(0, countdown);
         this.sourceStatus = sourceStatus;
+        this.cruise = cruise;
     }
 
     public static TrafficLight off() {

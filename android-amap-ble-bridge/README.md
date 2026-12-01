@@ -5,10 +5,10 @@
 ## 使用方法
 
 1. 在[高德官方下载页](https://www.amapauto.com/download)下载并安装 9.5 原版。
-2. 从[发布页](https://github.com/chendbdb/AutoNavi_Hardware/releases/tag/v1.1.0)安装转发 App，开启蓝牙和应用请求的权限。
+2. 安装本项目构建的转发 App，开启蓝牙和应用请求的权限。
 3. 在转发 App 点击「启动桥接」，等待状态显示已连接 AMAP-TRAFFIC-LIGHT。也可使用红、黄、绿、关按钮试灯。
-4. 切到高德开始导航或巡航。应用会处理标准广播 AUTONAVI_STANDARD_BROADCAST_SEND 的 KEY_TYPE=60073，并向 C3 发送 TL1 指令。
-5. 如需烧录，在转发 App 首页点「USB 烧录 ESP32-C3」。手机需支持 USB OTG。使用[固件和接线说明](../esp32c3-traffic-light/README.md)核对板型，选择内置固件或导入合并镜像。
+4. 切到高德开始导航或巡航。应用处理 `AUTONAVI_STANDARD_BROADCAST_SEND` 中的 `KEY_TYPE=60073`。巡航灯组发给支持该功能的固件，其余使用 `TL1`。
+5. 如需烧录，在转发 App 首页点「USB 烧录 ESP32-C3」。手机需支持 USB OTG。使用[固件和接线说明](../esp32c3-traffic-light/README.md)核对板型，选择内置的 74HC595 单模块固件或导入合并镜像。
 
 ## 从源码构建
 

@@ -99,7 +99,7 @@ if ($matches.Count -ne 1) { throw "Expected one binary versionCode marker, found
 [Array]::Copy($newCode, 0, $manifestBytes, $matches[0], 4)
 [IO.File]::WriteAllBytes($manifest, $manifestBytes)
 
-$sources = Get-ChildItem (Join-Path $root "src") -Recurse -Filter *.java | ForEach-Object FullName
+$sources = Get-ChildItem (Join-Path $root "src"), (Join-Path $root "../traffic-light-protocol/src") -Recurse -Filter *.java | ForEach-Object FullName
 & $javac -encoding UTF-8 -source 8 -target 8 -classpath $androidJar -d $classes $sources
 if ($LASTEXITCODE) { throw "javac failed" }
 Push-Location $classes

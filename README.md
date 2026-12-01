@@ -5,8 +5,8 @@
 | 方案 | 安装与下载 | 源码与说明 |
 | --- | --- | --- |
 | 9.1 内置蓝牙红绿灯版 | [9.1 BLE 集成版 APK](https://github.com/chendbdb/AutoNavi_Hardware/releases/download/gg/9.1.apk) | [9.1 构建说明](amap-auto-9.1-minimal-integrated-ble/README.md) |
-| 9.5 原版 + 红绿灯转发 App | [高德官方下载页](https://www.amapauto.com/download) · [转发 App（含 USB 烧录）](https://github.com/chendbdb/AutoNavi_Hardware/releases/download/v1.1.0/AMap-BLE-Bridge-C3-v1.1.0.apk) | [安装、试灯和构建说明](android-amap-ble-bridge/README.md) |
-| ESP32-C3 固件 | [4 MiB 合并固件](https://github.com/chendbdb/AutoNavi_Hardware/releases/download/v1.1.0/esp32c3-traffic-light.merged.bin) | [固件说明](esp32c3-traffic-light/README.md) · [接线图](esp32c3-traffic-light/WIRING.md) |
+| 9.5 原版 + 红绿灯转发 App | [高德官方下载页](https://www.amapauto.com/download) · [转发 App v1.2.1（含 USB 烧录）](https://github.com/chendbdb/AutoNavi_Hardware/releases/download/v1.2.1/AMap-BLE-Bridge-C3-v1.2.1.apk) | [安装、试灯和构建说明](android-amap-ble-bridge/README.md) |
+| ESP32-C3 固件 | [4 MiB 合并固件 v1.2.1](https://github.com/chendbdb/AutoNavi_Hardware/releases/download/v1.2.1/esp32c3-cruise-74hc595.merged.bin) | [固件说明](esp32c3-traffic-light/README.md) · [接线图](esp32c3-traffic-light/WIRING.md) |
 
 ## 9.1 内置蓝牙红绿灯版
 
@@ -18,6 +18,6 @@
 
 ## ESP32-C3 固件
 
-主红、黄、绿灯分别接 GPIO0、GPIO1、GPIO2。需要刷写时，在转发 App 里打开「USB 烧录 ESP32-C3」，使用支持 USB OTG 的 Android 设备烧录内置镜像，或导入合并固件。
+主红、黄、绿灯分别接 GPIO0、GPIO1、GPIO2，继续显示旧版 `TL1` 的代表灯。可选 MCP23017 驱动六盏扩展灯和有源蜂鸣器，一块 74HC595 数码管显示直行倒计时。需要刷写时，在转发 App 打开「USB 烧录 ESP32-C3」，选择内置镜像或导入合并固件。
 
 [在线文档](https://0tttt.com/) · [GitHub Releases](https://github.com/chendbdb/AutoNavi_Hardware/releases)

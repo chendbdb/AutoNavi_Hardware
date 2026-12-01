@@ -33,7 +33,10 @@ import android.util.Log;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
+
+import amap.traffic.CruiseLights;
 
 @SuppressLint({"MissingPermission", "UnspecifiedRegisterReceiverFlag"})
 public final class BridgeService extends Service {
@@ -51,7 +54,8 @@ public final class BridgeService extends Service {
     private BluetoothLeScanner scanner;
     private BluetoothGatt gatt;
     private BluetoothGattCharacteristic commandCharacteristic;
-    private byte[] pendingCommand;
+    private BluetoothGattCharacteristic cruiseCharacteristic;
+    private TrafficLight pendingCommand;
     private boolean writeInFlight;
     private boolean scanning;
     private boolean receiverRegistered;
@@ -93,6 +97,7 @@ public final class BridgeService extends Service {
         @Override
         public void onConnectionStateChange(BluetoothGatt bluetoothGatt,
                                             int status, int newState) {
+            if (bluetoothGatt != gatt) return;
             if (newState == BluetoothProfile.STATE_CONNECTED) {
                 publish("BLE 已连接，正在发现服务…", "");
                 if (!hasConnectPermission()) return;
@@ -100,6 +105,7 @@ public final class BridgeService extends Service {
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                 publish("BLE 已断开，正在重连…", "");
                 commandCharacteristic = null;
+                cruiseCharacteristic = null;
                 writeInFlight = false;
                 pendingCommand = null;
                 closeGatt(bluetoothGatt);
@@ -109,6 +115,7 @@ public final class BridgeService extends Service {
 
         @Override
         public void onServicesDiscovered(BluetoothGatt bluetoothGatt, int status) {
+            if (bluetoothGatt != gatt) return;
             if (status != BluetoothGatt.GATT_SUCCESS) {
                 publish("服务发现失败：" + status, "");
                 reconnectLater();
@@ -118,6 +125,8 @@ public final class BridgeService extends Service {
                     bluetoothGatt.getService(BridgeConfig.SERVICE_UUID);
             commandCharacteristic = service == null
                     ? null : service.getCharacteristic(BridgeConfig.COMMAND_UUID);
+            cruiseCharacteristic = service == null ? null
+                    : service.getCharacteristic(UUID.fromString(CruiseLights.CHARACTERISTIC_UUID));
             if (commandCharacteristic == null) {
                 publish("设备缺少约定的 BLE 服务，请确认烧录的是本项目固件", "");
                 reconnectLater();
@@ -131,6 +140,7 @@ public final class BridgeService extends Service {
         public void onCharacteristicWrite(BluetoothGatt bluetoothGatt,
                                           BluetoothGattCharacteristic characteristic,
                                           int status) {
+            if (bluetoothGatt != gatt) return;
             writeInFlight = false;
             if (status != BluetoothGatt.GATT_SUCCESS) {
                 publish("BLE 写入失败：" + status, "");
@@ -252,12 +262,14 @@ public final class BridgeService extends Service {
             gatt.close();
         }
         gatt = device.connectGatt(this, false, gattCallback,
-                BluetoothDevice.TRANSPORT_LE);
+                BluetoothDevice.TRANSPORT_LE, BluetoothDevice.PHY_LE_1M_MASK, mainHandler);
     }
 
     private void reconnectLater() {
         BluetoothGatt old = gatt;
         commandCharacteristic = null;
+        cruiseCharacteristic = null;
+        writeInFlight = false;
         gatt = null;
         if (old != null) closeGatt(old);
         scheduleScan();
@@ -275,8 +287,7 @@ public final class BridgeService extends Service {
     }
 
     private void sendLight(TrafficLight light) {
-        pendingCommand = light.toWire(sequence.incrementAndGet())
-                .getBytes(StandardCharsets.US_ASCII);
+        pendingCommand = light;
         flushPending();
     }
 
@@ -286,21 +297,27 @@ public final class BridgeService extends Service {
                 || gatt == null || commandCharacteristic == null
                 || !hasConnectPermission()) return;
 
-        byte[] value = pendingCommand;
+        TrafficLight light = pendingCommand;
         pendingCommand = null;
+        BluetoothGattCharacteristic destination = light.cruise != null && cruiseCharacteristic != null
+                ? cruiseCharacteristic : commandCharacteristic;
+        long nextSequence = sequence.incrementAndGet();
+        byte[] value = destination == cruiseCharacteristic
+                ? light.cruise.toWire(nextSequence, light.color.wireCode, light.countdown)
+                : light.toWire(nextSequence).getBytes(StandardCharsets.US_ASCII);
         boolean started;
         if (Build.VERSION.SDK_INT >= 33) {
-            int result = gatt.writeCharacteristic(commandCharacteristic, value,
+            int result = gatt.writeCharacteristic(destination, value,
                     BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT);
             started = result == BluetoothGatt.GATT_SUCCESS;
         } else {
-            commandCharacteristic.setWriteType(BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT);
-            commandCharacteristic.setValue(value);
-            started = gatt.writeCharacteristic(commandCharacteristic);
+            destination.setWriteType(BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT);
+            destination.setValue(value);
+            started = gatt.writeCharacteristic(destination);
         }
         writeInFlight = started;
         if (!started) {
-            pendingCommand = value;
+            pendingCommand = light;
             publish("BLE 写入未启动，将在下一状态时重试", "");
         }
     }

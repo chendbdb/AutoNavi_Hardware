@@ -21,7 +21,7 @@
     <main id="top">
       <header class="hero">
         <h1>高德蓝牙红绿灯</h1>
-        <p>把高德车机版的灯色和倒计时转发给 ESP32-C3 外接信号灯。</p>
+        <p>把高德车机版的灯色和倒计时转发给 ESP32-C3 外接信号灯。v1.2.1 支持单块 74HC595 数码管和可选九灯扩展。</p>
       </header>
       <section id="amap91">
         <h2>9.1 内置蓝牙红绿灯版</h2>
@@ -42,7 +42,7 @@
         <p>高德 9.5.0.600013 从高德官方渠道下载安装。另装「高德信号灯蓝牙桥接」，在这个 App 内启动转发和 USB 烧录。桥接 App 需要 Android 8.0 或以上版本。</p>
         <div class="actions">
           <a class="button primary" href="https://mapdownload.autonavi.com/apps/auto/manual/V950/Auto_9.5.0.600013_release_signed.apk?u=92e92bdf7e845379bdfbd10b93b761a5">从高德官网下载 9.5</a>
-          <a class="button" href="https://github.com/chendbdb/AutoNavi_Hardware/releases/download/v1.1.0/AMap-BLE-Bridge-C3-v1.1.0.apk">下载转发 App · 含烧录工具</a>
+          <a class="button" href="https://github.com/chendbdb/AutoNavi_Hardware/releases/download/v1.2.1/AMap-BLE-Bridge-C3-v1.2.1.apk">下载转发 App v1.2.1 · 含烧录工具</a>
         </div>
         <ol>
           <li>安装并打开高德 9.5 原版，确认能进入地图。</li>
@@ -54,10 +54,11 @@
       </section>
       <section id="c3">
         <h2>ESP32-C3 固件</h2>
-        <p>4 MiB 合并镜像，适用于本项目的 ESP32-C3 外接灯接法。设备上电后广播名为 <code>AMAP-TRAFFIC-LIGHT</code>。</p>
+        <p>4 MiB 合并镜像。原三只主灯继续显示与旧版 <code>TL1</code> 相同的代表灯。新版桥接与新版固件连接后，可接收左转、直行、右转灯组。灯组是否齐全取决于高德广播。</p>
         <div class="actions">
-          <a class="button primary" href="https://github.com/chendbdb/AutoNavi_Hardware/releases/download/v1.1.0/esp32c3-traffic-light.merged.bin">下载 C3 合并固件</a>
-          <a class="button" href="https://github.com/chendbdb/AutoNavi_Hardware/blob/main/esp32c3-traffic-light/WIRING.md">完整接线图</a>
+          <a class="button primary" href="https://github.com/chendbdb/AutoNavi_Hardware/releases/download/v1.2.1/esp32c3-cruise-74hc595.merged.bin">下载 C3 合并固件 v1.2.1</a>
+          <a class="button" href="https://github.com/chendbdb/AutoNavi_Hardware/blob/v1.2.1/esp32c3-traffic-light/WIRING.md">完整接线图</a>
+          <a class="button" href="https://github.com/chendbdb/AutoNavi_Hardware/releases/download/v1.2.1/SHA256SUMS.txt">SHA-256 校验</a>
         </div>
         <div class="table-wrap">
           <table>
@@ -74,6 +75,8 @@
           </table>
         </div>
         <p>每只独立 LED 的阳极通过 220–330 Ω 电阻接 GPIO，阴极接 GND。内置固件按高电平点亮。</p>
+        <h3>可选数码管和九灯扩展</h3>
+        <p>一块 74HC595 四位数码管接 GPIO10（DATA）、GPIO8（CLK）、GPIO7（LATCH），巡航显示直行秒数，旧版单灯显示该灯的秒数。接线前请核对模块的供电、极性和位选顺序。可选 MCP23017 接 GPIO5（SDA）、GPIO6（SCL），增加左转和右转各三只灯。GPA6 可通过驱动级接有源蜂鸣器。</p>
         <ol id="flash">
           <li>用 USB OTG 数据线连接手机和开发板，打开转发 App 内的烧录工具，刷新 USB 设备并检测芯片。</li>
           <li>选择内置 C3 固件，或导入上面的合并镜像。导入镜像从 <code>0x0</code> 写入，覆盖范围内的原数据可能被擦除。</li>

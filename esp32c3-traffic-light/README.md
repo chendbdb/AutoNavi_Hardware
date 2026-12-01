@@ -1,7 +1,16 @@
 # ESP32-C3 三色信号灯固件
 
-这是一个 BLE 外设，设备名为 `AMAP-TRAFFIC-LIGHT`。收到 Android 桥接 App 的
-`TL1,<序号>,<颜色>,<倒计时>` 指令后控制红、黄、绿之一。
+这是一个 BLE 外设，设备名为 `AMAP-TRAFFIC-LIGHT`。旧版 Android 发送
+`TL1,<序号>,<颜色>,<倒计时>` 时，C3 继续用原三只主灯显示单灯。新版 Android 检测到巡航特征后，发送左转、直行、右转的完整灯组。连接旧 C3 时，Android 自动回退到 `TL1`。
+
+## 三向扩展
+
+- 原主红、黄、绿始终显示与 `TL1` 相同的代表灯。接入 MCP23017 后，另外六只灯分别显示左转和右转。
+- 一块 74HC595 四位数码管模块显示直行秒数，收到旧版 `TL1` 时显示单灯秒数。缺少有效倒计时显示 `-`。如需构建无数码管的版本，将 `AMAP_74HC595_DISPLAY` 设为 `0`。
+- 可选有源蜂鸣器，通过驱动级接 MCP23017 的 GPA6。任一有效巡航方向首次进入最后 3 秒时短鸣一次。需要直接驱动无源蜂鸣器时，可启用 `AMAP_CRUISE_BUZZER=1` 并通过 `AMAP_CRUISE_BUZZER_PIN` 选择空闲的 C3 GPIO。
+- 巡航期间以最近一帧为准本地读秒。清除指令、断开 BLE 或巡航帧超过 8 秒后，扩展灯和表盘清空。
+
+巡航 GATT 写特征的 UUID 为 `7d9b0003-9f30-4b51-9d4f-7a1b3e1a0001`。一帧共 16 字节，由 4 字节小端序号和 4 个三字节灯项组成，顺序为代表灯、左转、直行、右转。每项为 ASCII 灯色 `R/Y/G/O` 加 2 字节小端秒数，`0` 表示没有读秒数据。旧写特征继续接收 `TL1`。
 
 ## 灯光规则
 
@@ -15,7 +24,7 @@
 - 松开 GPIO21 按钮：立即恢复按下前的灯态，并继续处理 BLE 指令。
 - 按住期间收到的 BLE 指令会被安静忽略，不输出指令错误日志。
 
-默认引脚和接线图见 [ESP32-C3 接线说明](WIRING.md)。通过 USB OTG 烧录时，在[转发 App](https://0tttt.com/#amap95)内打开「USB 烧录 ESP32-C3」。[合并镜像下载](https://github.com/chendbdb/AutoNavi_Hardware/releases/download/v1.1.0/esp32c3-traffic-light.merged.bin)。
+默认引脚和接线图见 [ESP32-C3 接线说明](WIRING.md)。通过 USB OTG 烧录时，在 Android 桥接 App 内打开「USB 烧录 ESP32-C3」。新版桥接 App 内置单模块固件。
 
 ## Arduino IDE 部署
 
@@ -25,7 +34,7 @@
 4. 如果实际接线与默认配置不同，按接线调整文件顶部的 GPIO 和 `ACTIVE_HIGH`。
 5. 上传后打开 115200 波特率串口监视器。
 
-固件只使用 ESP32 Arduino Core 自带的 BLE 库，不需要另装第三方库。
+固件使用 ESP32 Arduino Core 自带的 BLE 和 Wire 库，无需另外安装 Arduino 库。
 
 ## 安全行为
 

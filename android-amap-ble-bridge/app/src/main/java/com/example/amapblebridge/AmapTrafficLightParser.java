@@ -1,13 +1,12 @@
 package com.example.amapblebridge;
 
+import amap.traffic.CruiseLights;
+
 import android.content.Intent;
 import android.text.TextUtils;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
-
-import java.util.ArrayList;
-import java.util.List;
 
 public final class AmapTrafficLightParser {
     private AmapTrafficLightParser() {}
@@ -34,21 +33,24 @@ public final class AmapTrafficLightParser {
                 if (array.length() == 0) {
                     return ParseResult.light(TrafficLight.off(), "lightsData=[]");
                 }
-                List<RawLight> lights = new ArrayList<>();
+                CruiseLights cruise = new CruiseLights();
+                TrafficLight first = null;
                 for (int i = 0; i < array.length(); i++) {
                     JSONObject item = array.optJSONObject(i);
                     if (item == null) continue;
-                    lights.add(new RawLight(
-                            optInt(item, "status", "trafficLightStatus", -1),
-                            optInt(item, "countdown", "redLightCountDownSeconds", -1)
-                    ));
+                    int countdown = optInt(item, "countdown", "countDown",
+                            item.optInt("redLightCountDownSeconds", -1));
+                    TrafficLight light = normalizeWrapper(new RawLight(
+                            optInt(item, "status", "trafficLightStatus", -1), countdown));
+                    cruise.set(item.optInt("dir"), light.color.wireCode, countdown);
+                    if (first == null) first = light;
                 }
-                if (lights.isEmpty()) {
+                if (first == null) {
                     return ParseResult.light(TrafficLight.off(), "无有效灯数据");
                 }
-                RawLight selected = lights.get(0);
-                return ParseResult.light(normalizeWrapper(selected),
-                        "lightsData(" + lights.size() + ")");
+                return ParseResult.light(
+                        new TrafficLight(first.color, first.countdown, first.sourceStatus, cruise),
+                        "lightsData(" + array.length() + ")");
             } catch (Exception e) {
                 return ParseResult.error("lightsData解析失败: " + e.getMessage());
             }

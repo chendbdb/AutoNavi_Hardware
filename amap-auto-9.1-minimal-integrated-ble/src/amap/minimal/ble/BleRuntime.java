@@ -1,5 +1,7 @@
 package amap.minimal.ble;
 
+import amap.traffic.CruiseLights;
+
 import android.Manifest;
 import android.app.Activity;
 import android.app.Application;
@@ -25,8 +27,10 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
@@ -35,8 +39,8 @@ import android.os.Looper;
 import android.os.ParcelUuid;
 import android.text.TextUtils;
 import android.util.Log;
+import android.view.Gravity;
 import android.view.View;
-import android.view.ViewGroup;
 import android.view.Window;
 import android.widget.Button;
 import android.widget.CompoundButton;
@@ -78,10 +82,11 @@ public final class BleRuntime implements Application.ActivityLifecycleCallbacks 
     private BluetoothLeScanner scanner;
     private BluetoothGatt gatt;
     private BluetoothGattCharacteristic characteristic;
+    private BluetoothGattCharacteristic cruiseCharacteristic;
     private ScanCallback activeScan;
     private boolean startupPermissionRequested;
     private boolean writing;
-    private byte[] pending;
+    private Light pending;
     private String lastLanePayload;
     private String latestLaneSummary = "暂无车道数据";
     private Light latestLight;
@@ -146,7 +151,7 @@ public final class BleRuntime implements Application.ActivityLifecycleCallbacks 
         prefs.edit().putBoolean(KEY_ENABLED, enabled).apply();
         if (enabled) {
             requestPermissions(activity);
-            state = "正在连接 ESP32-C3…";
+            state = "正在连接蓝牙设备…";
             ensureConnection();
         } else {
             state = "蓝牙转发已关闭";
@@ -261,20 +266,33 @@ public final class BleRuntime implements Application.ActivityLifecycleCallbacks 
     }
 
     private Light parse(Intent intent) {
+        if (intent.getBooleanExtra("clearLights", false)
+                || intent.getBooleanExtra("EXTRA_CLEAR_LIGHTS", false)) return new Light('O', 0);
         String json = intent.getStringExtra("lightsData");
         if (!TextUtils.isEmpty(json)) {
             try {
                 JSONArray list = new JSONArray(json);
                 if (list.length() == 0) return new Light('O', 0);
-                JSONObject item = list.optJSONObject(0);
-                if (item != null) {
+                CruiseLights cruise = new CruiseLights();
+                Light first = null;
+                for (int i = 0; i < list.length(); i++) {
+                    JSONObject item = list.optJSONObject(i);
+                    if (item == null) continue;
                     int status = item.optInt("status", -999);
                     int seconds = item.has("countdown") ? item.optInt("countdown", 0)
                             : item.optInt("countDown", 0);
-                    if (status == 0) return new Light('R', seconds);
-                    if (status == 1) return new Light('G', seconds);
-                    if (status == 2 || status == -1) return new Light('Y', seconds);
+                    char color;
+                    switch (status) {
+                        case 0: color = 'R'; break;
+                        case 1: color = 'G'; break;
+                        case 2:
+                        case -1: color = 'Y'; break;
+                        default: continue;
+                    }
+                    cruise.set(item.optInt("dir"), color, seconds);
+                    if (first == null) first = new Light(color, seconds, cruise);
                 }
+                if (first != null) return first;
             } catch (Throwable t) {
                 Log.w(TAG, "lightsData parse failed", t);
             }
@@ -311,7 +329,7 @@ public final class BleRuntime implements Application.ActivityLifecycleCallbacks 
                 if (target != gatt) return;
                 if (status != BluetoothGatt.GATT_SUCCESS
                         || newState == android.bluetooth.BluetoothProfile.STATE_DISCONNECTED) {
-                    reconnect("ESP32 已断开，等待重连");
+                    reconnect("蓝牙设备已断开，等待重连");
                     return;
                 }
                 if (newState != android.bluetooth.BluetoothProfile.STATE_CONNECTED) return;
@@ -329,19 +347,21 @@ public final class BleRuntime implements Application.ActivityLifecycleCallbacks 
                 BluetoothGattService service = statusCode == BluetoothGatt.GATT_SUCCESS
                         ? target.getService(SERVICE_UUID) : null;
                 characteristic = service == null ? null : service.getCharacteristic(COMMAND_UUID);
+                cruiseCharacteristic = service == null ? null
+                        : service.getCharacteristic(UUID.fromString(CruiseLights.CHARACTERISTIC_UUID));
                 if (characteristic == null) {
-                    reconnect("未找到 ESP32 信号灯服务，等待重试");
+                    reconnect("未找到信号灯服务，等待重试");
                     return;
                 }
                 handler.removeCallbacks(connectionTimeout);
-                state = "ESP32-C3 已连接";
+                state = "蓝牙设备已连接";
                 updateStatus();
                 flush();
             });
         }
         @Override public void onCharacteristicWrite(BluetoothGatt target, BluetoothGattCharacteristic value, int statusCode) {
             handler.post(() -> {
-                if (target != gatt || value != characteristic) return;
+                if (target != gatt || (value != characteristic && value != cruiseCharacteristic)) return;
                 writing = false;
                 if (statusCode != BluetoothGatt.GATT_SUCCESS) {
                     reconnect("BLE 写入失败（" + statusCode + "），等待重连");
@@ -377,7 +397,7 @@ public final class BleRuntime implements Application.ActivityLifecycleCallbacks 
             ScanFilter filter = new ScanFilter.Builder().setServiceUuid(new ParcelUuid(SERVICE_UUID)).build();
             ScanSettings settings = new ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build();
             activeScan = new ConnectionScan();
-            state = "正在扫描 ESP32 信号灯…";
+            state = "正在扫描信号灯设备…";
             updateStatus();
             scanner.startScan(Collections.singletonList(filter), settings, activeScan);
             handler.postDelayed(connectionTimeout, SCAN_TIMEOUT_MS);
@@ -396,7 +416,7 @@ public final class BleRuntime implements Application.ActivityLifecycleCallbacks 
 
     private void connect(BluetoothDevice device) {
         try {
-            state = "正在连接 ESP32-C3…";
+            state = "正在连接蓝牙设备…";
             updateStatus();
             if (Build.VERSION.SDK_INT >= 23) gatt = device.connectGatt(app, false, gattCallback, BluetoothDevice.TRANSPORT_LE);
             else gatt = device.connectGatt(app, false, gattCallback);
@@ -421,7 +441,7 @@ public final class BleRuntime implements Application.ActivityLifecycleCallbacks 
     };
 
     private final Runnable connectionTimeout = () -> {
-        if (activeScan != null) reconnect("未扫描到 ESP32-C3，等待重试");
+        if (activeScan != null) reconnect("未找到信号灯设备，等待重试");
         else if (gatt != null && characteristic == null) reconnect("BLE 连接超时，等待重试");
     };
 
@@ -436,6 +456,7 @@ public final class BleRuntime implements Application.ActivityLifecycleCallbacks 
         BluetoothGatt old = gatt;
         gatt = null;
         characteristic = null;
+        cruiseCharacteristic = null;
         writing = false;
         if (old == null) return;
         try { old.disconnect(); } catch (RuntimeException ignored) {}
@@ -443,9 +464,9 @@ public final class BleRuntime implements Application.ActivityLifecycleCallbacks 
     }
 
     private void send(Light light) {
-        String wire = "TL1," + sequence.incrementAndGet() + "," + light.color + "," + Math.max(0, light.seconds) + "\n";
-        pending = wire.getBytes(ASCII);
-        state = "高德：" + light.color + " " + light.seconds + "秒";
+        pending = light;
+        state = light.color == 'O' ? "灯光已关闭"
+                : light.colorName() + " · " + Math.max(0, light.seconds) + " 秒";
         updateStatus();
         flush();
     }
@@ -453,22 +474,29 @@ public final class BleRuntime implements Application.ActivityLifecycleCallbacks 
     @SuppressWarnings("deprecation")
     private synchronized void flush() {
         if (pending == null || writing || gatt == null || characteristic == null) return;
-        byte[] value = pending;
+        Light light = pending;
         pending = null;
+        BluetoothGattCharacteristic destination = light.cruise != null && cruiseCharacteristic != null
+                ? cruiseCharacteristic : characteristic;
+        long nextSequence = sequence.incrementAndGet();
+        byte[] value = destination == cruiseCharacteristic
+                ? light.cruise.toWire(nextSequence, light.color, light.seconds)
+                : ("TL1," + nextSequence + "," + light.color + "," + Math.max(0, light.seconds) + "\n")
+                        .getBytes(ASCII);
         try {
             boolean started;
             if (Build.VERSION.SDK_INT >= 33) {
-                started = gatt.writeCharacteristic(characteristic, value,
+                started = gatt.writeCharacteristic(destination, value,
                         BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT) == BluetoothGatt.GATT_SUCCESS;
             } else {
-                characteristic.setWriteType(BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT);
-                characteristic.setValue(value);
-                started = gatt.writeCharacteristic(characteristic);
+                destination.setWriteType(BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT);
+                destination.setValue(value);
+                started = gatt.writeCharacteristic(destination);
             }
             writing = started;
-            if (!started) pending = value;
+            if (!started) pending = light;
         } catch (Throwable t) {
-            pending = value;
+            pending = light;
             writing = false;
         }
     }
@@ -510,19 +538,34 @@ public final class BleRuntime implements Application.ActivityLifecycleCallbacks 
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(activity, 24), dp(activity, 22), dp(activity, 24), dp(activity, 22));
         root.setBackground(round(Color.rgb(248, 250, 253), 22, activity));
-        TextView title = text(activity, "信号灯蓝牙", 23, Color.rgb(23, 32, 51));
+        int primary = Color.rgb(23, 32, 51);
+        int secondary = Color.rgb(91, 101, 117);
+        TextView title = text(activity, "信号灯蓝牙", 20, primary);
+        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         root.addView(title);
-        root.addView(text(activity, "将高德信号灯状态转发到 ESP32-C3", 14, Color.rgb(107, 114, 128)));
+        root.addView(text(activity, "将高德信号灯状态转发到蓝牙设备", 14, secondary));
+
+        LinearLayout toggleRow = new LinearLayout(activity);
+        toggleRow.setGravity(Gravity.CENTER_VERTICAL);
+        toggleRow.setMinimumHeight(dp(activity, 56));
+        TextView toggleLabel = text(activity, "启用蓝牙转发", 16, primary);
+        toggleRow.addView(toggleLabel, new LinearLayout.LayoutParams(0, -2, 1f));
         final Switch enabled = new Switch(activity);
-        enabled.setText("启用蓝牙转发");
-        enabled.setTextSize(17);
-        enabled.setTextColor(Color.rgb(23, 32, 51));
-        enabled.setPadding(dp(activity, 16), 0, dp(activity, 16), 0);
+        enabled.setContentDescription(toggleLabel.getText());
+        enabled.setShowText(false);
+        enabled.setMinWidth(dp(activity, 48));
+        if (Build.VERSION.SDK_INT >= 21) {
+            int[][] states = {{android.R.attr.state_checked}, {}};
+            enabled.setThumbTintList(new ColorStateList(states, new int[]{0xFF1966FF, 0xFFF8FAFD}));
+            enabled.setTrackTintList(new ColorStateList(states, new int[]{0xFF8DB6FF, 0xFFADB6C4}));
+        }
         enabled.setChecked(isEnabled());
-        root.addView(enabled, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, 56)));
-        liveStatus = text(activity, state, 14, Color.rgb(100, 116, 139));
+        toggleRow.addView(enabled, new LinearLayout.LayoutParams(-2, dp(activity, 48)));
+        toggleLabel.setOnClickListener(view -> enabled.toggle());
+        root.addView(toggleRow);
+        liveStatus = text(activity, state, 14, secondary);
         root.addView(liveStatus);
-        TextView testTitle = text(activity, "灯光测试", 16, Color.rgb(23, 32, 51));
+        TextView testTitle = text(activity, "灯光测试", 16, primary);
         LinearLayout.LayoutParams testTitleLp = new LinearLayout.LayoutParams(-1, -2);
         testTitleLp.topMargin = dp(activity, 16);
         root.addView(testTitle, testTitleLp);
@@ -556,7 +599,9 @@ public final class BleRuntime implements Application.ActivityLifecycleCallbacks 
     private void addTest(LinearLayout row, Context context, String label, final char color, int bg) {
         Button button = new Button(context);
         button.setText(label);
-        button.setTextColor(Color.WHITE);
+        button.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        button.setTextSize(15);
+        button.setTextColor(color == 'Y' ? 0xFF352700 : Color.WHITE);
         button.setBackground(round(bg, 12, context));
         button.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { if (isEnabled()) send(new Light(color, 9)); }
@@ -574,6 +619,7 @@ public final class BleRuntime implements Application.ActivityLifecycleCallbacks 
 
     private static TextView text(Context context, String value, int sp, int color) {
         TextView view = new TextView(context);
+        view.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
         view.setText(value);
         view.setTextSize(sp);
         view.setTextColor(color);
@@ -602,7 +648,13 @@ public final class BleRuntime implements Application.ActivityLifecycleCallbacks 
     private static final class Light {
         final char color;
         final int seconds;
-        Light(char c, int s) { color = c; seconds = s; }
+        final CruiseLights cruise;
+        Light(char c, int s) { this(c, s, null); }
+        Light(char c, int s, CruiseLights cruise) {
+            color = c;
+            seconds = s;
+            this.cruise = cruise;
+        }
 
         String colorName() {
             switch (color) {
