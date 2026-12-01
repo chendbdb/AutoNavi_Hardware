@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="高德车机版 9.1 蓝牙红绿灯的软件下载、ESP32 接线、安装、烧录和实现说明。">
+  <title>高德蓝牙红绿灯使用文档</title>
+  <link rel="stylesheet" href="/docs.css">
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <a class="brand" href="#top">蓝牙红绿灯</a>
+      <nav aria-label="文档目录">
+        <a href="#downloads">软件下载</a>
+        <a href="#wiring">开发板接线</a>
+        <a href="#install">安装 APK</a>
+        <a href="#flash">烧录固件</a>
+        <a href="#pair">蓝牙连接和试灯</a>
+        <a href="#implementation">实现逻辑</a>
+        <a href="#troubleshooting">常见问题</a>
+      </nav>
+    </aside>
+    <main id="top">
+      <header class="hero">
+        <h1>高德蓝牙红绿灯使用文档</h1>
+        <p>将高德车机版 9.1 的巡航灯色和倒计时发送给 ESP32。支持 C3 外接信号灯和 S3 板载 RGB。</p>
+      </header>
+      <section id="downloads">
+        <h2>软件下载</h2>
+        <div class="downloads">
+          <article class="download">
+            <h3>信号灯固件烧录工具</h3>
+            <p>v1.0.4 · Android 6.0 及以上 · USB OTG</p>
+            <a class="button primary" href="/files/TrafficLightFirmwareFlasher.apk" download>下载烧录工具 APK</a>
+          </article>
+          <article class="download">
+            <h3>高德车机版 9.1 蓝牙红绿灯</h3>
+            <p>9.1.0.600087 · 内置蓝牙信号灯转发</p>
+            <a class="button" href="https://github.com/chendbdb/AutoNavi_Hardware/releases/download/gg/9.1.apk">下载高德 9.1 APK</a>
+          </article>
+        </div>
+      </section>
+      <section id="wiring">
+        <h2>开发板接线</h2>
+        <h3>ESP32-C3 外接灯</h3>
+        <p>内置固件按高电平点亮配置。使用独立 LED 时，每路 GPIO 经 220–330 Ω 电阻接 LED 阳极，阴极接开发板 GND。</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th scope="col">ESP32-C3</th><th scope="col">连接设备</th><th scope="col">作用</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">GPIO0</th><td>主红灯</td><td>显示红灯</td></tr>
+              <tr><th scope="row">GPIO1</th><td>主黄灯</td><td>显示黄灯</td></tr>
+              <tr><th scope="row">GPIO2</th><td>主绿灯</td><td>显示绿灯</td></tr>
+              <tr><th scope="row">GPIO3</th><td>LED3 对向红灯</td><td>主绿灯时常亮</td></tr>
+              <tr><th scope="row">GPIO4</th><td>LED4 对向绿灯</td><td>主红灯时常亮</td></tr>
+              <tr><th scope="row">GPIO21</th><td>模式按钮</td><td>按钮另一端接 GND</td></tr>
+              <tr><th scope="row">GND</th><td>公共地</td><td>接 LED 阴极和按钮地端</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>四针共阴极模块按 GPIO0 → R、GPIO1 → Y、GPIO2 → G、GND → GND 接线。共阳极模块需要将源码中的 <code>ACTIVE_HIGH</code> 改为 <code>false</code> 并重新编译。5 V、12 V 或大功率灯应通过适配电压和电流的驱动电路控制。</p>
+        <h3>ESP32-S3 板载 RGB</h3>
+        <p>内置 S3 固件使用 GPIO48 上的板载可寻址 RGB 灯，使用这类开发板时只需要 USB 数据线。板载灯位于其他 GPIO 的型号，需要选择对应板型重新编译固件。</p>
+      </section>
+      <section id="install">
+        <h2>安装 APK</h2>
+        <ol>
+          <li>安装烧录工具到支持 USB OTG 的 Android 手机或车机。安装完成后，首页顶部显示版本号。</li>
+          <li>在车机上安装高德 9.1 蓝牙红绿灯 APK。若系统提示未知来源，给当前打开 APK 的文件管理器授权。</li>
+          <li>已有高德时，覆盖安装要求包名和签名兼容。若系统提示签名冲突，先备份需要保留的高德数据，再决定是否卸载现有版本。</li>
+        </ol>
+      </section>
+      <section id="flash">
+        <h2>烧录固件</h2>
+        <ol>
+          <li>用 USB OTG 数据线把 Android 设备与 ESP32 连接。在烧录工具里点「刷新 USB 设备」，选中开发板串口。</li>
+          <li>点「检测芯片」确认型号。使用原生 USB Serial/JTAG 时，App 会尝试自动进入下载模式。若连接失败，按住开发板 BOOT，按一下 RESET 或 EN，再松开 BOOT 后重试。</li>
+          <li>C3 选「内置 C3 · 外接灯」，S3 选「内置 S3 · 板载 RGB」。烧录自编固件时，导入 4 MB Flash 布局的 <code>.merged.bin</code>。</li>
+          <li>点「开始烧录」并授权 USB。保持 App 打开和 USB 连接，等待显示「Flash 校验通过」。</li>
+          <li>按一下开发板 RESET 或 EN，启动刚烧录的固件。</li>
+        </ol>
+      </section>
+      <section id="pair">
+        <h2>蓝牙连接和试灯</h2>
+        <ol>
+          <li>给 ESP32 供电，在车机打开蓝牙并授权高德所需的蓝牙权限。</li>
+          <li>打开通知栏的「信号灯蓝牙设置」。若高德设置页显示入口，也可从「设置 → 其他 → 信号灯蓝牙」进入。</li>
+          <li>开启蓝牙转发，等待高德连接。C3 广播名称为 <code>AMAP-TRAFFIC-LIGHT</code>，S3 为 <code>AMAP-TRAFFIC-LIGHT-S3</code>。两块板同时供电时，试灯阶段可只给目标板供电。</li>
+          <li>依次点红、黄、绿、关，核对灯色，再开始高德巡航。C3 的黄灯是 GPIO1，绿灯是 GPIO2。</li>
+        </ol>
+      </section>
+      <section id="implementation">
+        <h2>实现逻辑</h2>
+        <h3>高德广播到 BLE</h3>
+        <p>高德进程内的 BLE 运行时监听 <code>AUTONAVI_STANDARD_BROADCAST_SEND</code>。信号灯广播使用 <code>KEY_TYPE=60073</code>，优先读 <code>lightsData</code> 的第一条灯态，提取颜色和剩余秒数。仓库源码也单独读取 <code>KEY_TYPE=13012</code> 的车道广播，记录车道数据。</p>
+        <p>高德扫描指定的 BLE 服务 UUID，通过 GATT 特征发送 UTF-8 指令，断开或连接失败时自动重试。</p>
+        <dl class="protocol">
+          <div><dt>服务 UUID</dt><dd><code>7d9b0001-9f30-4b51-9d4f-7a1b3e1a0001</code></dd></div>
+          <div><dt>写入特征 UUID</dt><dd><code>7d9b0002-9f30-4b51-9d4f-7a1b3e1a0001</code></dd></div>
+          <div><dt>报文示例</dt><dd><code>TL1,42,R,18\n</code> 表示序号 42、红灯、18 秒。<code>R/Y/G/O</code> 对应红、黄、绿和关闭。</dd></div>
+        </dl>
+        <h3>ESP32 灯态处理</h3>
+        <p>ESP32 作为 BLE 外设接收指令，按序号过滤重复或过期报文。收到关闭指令或连续约 8 秒没有新指令时熄灯。C3 未连接时循环点亮主灯，连接后按收到的灯色驱动 GPIO，主红和主绿分别联动对应的对向灯。按住 GPIO21 按钮时暂停应用 BLE 灯态并点亮 LED3 和 LED4。S3 把灯色映射为板载 RGB 输出。</p>
+        <h3>USB 烧录与校验</h3>
+        <p>独立 App 用 Android USB Host 访问 USB 串口，与 ESP32 的 ROM 下载程序握手。写入前读取芯片型号和 Flash 容量，校验镜像格式并拒绝型号不符的固件。内置镜像按地址分段写入引导程序、分区表、OTA 启动记录和应用，再比较每段 Flash 的 MD5。导入的合并镜像从 <code>0x0</code> 连续写入，覆盖范围内的原数据可能被清除。</p>
+      </section>
+      <section id="troubleshooting">
+        <h2>常见问题</h2>
+        <dl class="faq">
+          <div><dt>App 看不到 USB 设备</dt><dd>检查 OTG 是否开启、线缆是否支持数据传输，并重新插拔开发板后刷新列表。</dd></div>
+          <div><dt>USB 能识别，但握手超时</dt><dd>按住 BOOT，按一下 RESET 或 EN，再松开 BOOT。若 C3 接着 GPIO2 的灯线时无法进入下载模式，可在复位时暂时拔掉这根灯线。</dd></div>
+          <div><dt>烧录成功后黄绿仍相反</dt><dd>核对 App 首页版本为 v1.0.4，重新选择内置 C3 固件。检查黄灯接 GPIO1、绿灯接 GPIO2，烧录校验通过后重启开发板。</dd></div>
+        </dl>
+      </section>
+      <footer><a href="https://github.com/chendbdb/AutoNavi_Hardware">查看项目源码</a><a href="#top">返回顶部</a></footer>
+    </main>
+  </div>
+</body>
+</html>

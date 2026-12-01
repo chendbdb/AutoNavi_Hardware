@@ -1,16 +1,6 @@
 # ESP32-C3 红黄绿灯接线图
 
-本接线图对应当前固件中的默认配置：
-
-```cpp
-constexpr uint8_t RED_PIN = 0;
-constexpr uint8_t YELLOW_PIN = 2;
-constexpr uint8_t GREEN_PIN = 1;
-#define LED3 3
-#define LED4 4
-#define BUTTON_PIN 21
-constexpr bool ACTIVE_HIGH = true;
-```
+以下接线图对应 [ESP32-C3 固件源码](esp32c3-traffic-light.ino)的默认引脚配置。
 
 ## 方案一：五只独立 LED
 
@@ -21,11 +11,11 @@ constexpr bool ACTIVE_HIGH = true;
 ESP32-C3 GPIO0 ───/\/\/\/───────|>|──────── GND
                                   A  K
 
-                    330Ω         绿色 LED
+                    330Ω         黄色 LED
 ESP32-C3 GPIO1 ───/\/\/\/───────|>|──────── GND
                                   A  K
 
-                    330Ω         黄色 LED
+                    330Ω         绿色 LED
 ESP32-C3 GPIO2 ───/\/\/\/───────|>|──────── GND
                                   A  K
 
@@ -53,8 +43,8 @@ ESP32-C3 GPIO21 ─────────────── 按钮 ───�
 | ESP32-C3 | 限流电阻 | LED | LED 另一端 |
 | --- | --- | --- | --- |
 | GPIO0 | 330Ω | 红色 LED 阳极 | 阴极接 GND |
-| GPIO1 | 330Ω | 绿色 LED 阳极 | 阴极接 GND |
-| GPIO2 | 330Ω | 黄色 LED 阳极 | 阴极接 GND |
+| GPIO1 | 330Ω | 黄色 LED 阳极 | 阴极接 GND |
+| GPIO2 | 330Ω | 绿色 LED 阳极 | 阴极接 GND |
 | GPIO3 | 330Ω | LED3 红色 LED 阳极 | 阴极接 GND；主绿灯时亮 |
 | GPIO4 | 330Ω | LED4 绿色 LED 阳极 | 阴极接 GND；主红灯时亮 |
 | GPIO21 | 无 | 按钮一端 | 另一端接 GND；按下进入 LED3+LED4 本地显示 |
@@ -67,8 +57,8 @@ GPIO21 使用 `INPUT_PULLUP`，因此按钮直接接 GPIO21 与 GND 即可，不
 
 ```text
 ESP32-C3 GPIO0 ─── 330Ω ─── R
-ESP32-C3 GPIO1 ─── 330Ω ─── G
-ESP32-C3 GPIO2 ─── 330Ω ─── Y
+ESP32-C3 GPIO1 ─── 330Ω ─── Y
+ESP32-C3 GPIO2 ─── 330Ω ─── G
 ESP32-C3 GND   ───────────── GND / -
 ```
 
@@ -86,8 +76,8 @@ constexpr bool ACTIVE_HIGH = true;
 
 ```text
 ESP32-C3 GPIO0 ─── 330Ω ─── R
-ESP32-C3 GPIO1 ─── 330Ω ─── G
-ESP32-C3 GPIO2 ─── 330Ω ─── Y
+ESP32-C3 GPIO1 ─── 330Ω ─── Y
+ESP32-C3 GPIO2 ─── 330Ω ─── G
 ESP32-C3 3V3   ───────────── VCC / +
 ```
 
@@ -107,31 +97,25 @@ constexpr bool ACTIVE_HIGH = false;
                     │          ESP32-C3            │
                     │                              │
 红灯控制  ◄─────────┤ GPIO0                    3V3 ├──── 可选模块电源
-绿灯控制  ◄─────────┤ GPIO1                        │
-黄灯控制  ◄─────────┤ GPIO2                    GND ├──── 公共地
+黄灯控制  ◄─────────┤ GPIO1                        │
+绿灯控制  ◄─────────┤ GPIO2                    GND ├──── 公共地
 对向红灯  ◄─────────┤ GPIO3                        │
 对向绿灯  ◄─────────┤ GPIO4                        │
 模式按钮  ──────────►│ GPIO21                       │
                     └──────────────────────────────┘
-       │                 │                 │
-      330Ω              330Ω              330Ω
-       │                 │                 │
-    红色 LED          黄色 LED          绿色 LED
-       │                 │                 │
-       └─────────────────┴─────────────────┘
-                         │
-                        GND
 ```
 
 ## 上电前检查
 
-1. 确认主红、主绿、主黄分别连接 GPIO0、GPIO1、GPIO2。
+1. 确认主红、主黄、主绿分别连接 GPIO0、GPIO1、GPIO2。
 2. 确认 LED3 红灯接 GPIO3、LED4 绿灯接 GPIO4，模式按钮接在 GPIO21 与 GND 之间。
 3. 确认每一路 LED 都有限流电阻。
 4. 确认 LED 极性没有接反。
 5. 确认所有地线连接到同一个 `GND`。
 6. 先通过 Android App 的“红、黄、绿、全灭”按钮逐个测试。
 7. 主红灯与 LED4 绿灯同时亮、主绿灯与 LED3 红灯同时亮，属于对向灯的正常状态。
+
+如果接上 GPIO2 的绿灯后无法进入下载模式或启动，可在复位或上电时暂时断开该灯线。
 
 ## 大功率或 5V/12V 信号灯
 

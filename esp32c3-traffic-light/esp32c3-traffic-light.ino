@@ -9,8 +9,8 @@
 
 // ---------- ESP32-C3 引脚 ----------
 constexpr uint8_t RED_PIN    = 0;
-constexpr uint8_t YELLOW_PIN = 2;
-constexpr uint8_t GREEN_PIN  = 1;
+constexpr uint8_t YELLOW_PIN = 1;
+constexpr uint8_t GREEN_PIN  = 2;
 #define LED3 3       // 主绿灯时点亮的红灯（对向红灯）
 #define LED4 4       // 主红灯时点亮的绿灯（对向绿灯）
 #define BUTTON_PIN 21 // 按住时暂停 BLE 灯态并点亮 LED3、LED4
