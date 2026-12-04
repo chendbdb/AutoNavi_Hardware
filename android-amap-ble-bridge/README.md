@@ -8,7 +8,7 @@
 2. 安装本项目构建的转发 App，开启蓝牙和应用请求的权限。
 3. 在转发 App 点击「启动桥接」，等待状态显示已连接 AMAP-TRAFFIC-LIGHT。也可使用红、黄、绿、关按钮试灯。
 4. 切到高德开始导航或巡航。应用处理 `AUTONAVI_STANDARD_BROADCAST_SEND` 中的 `KEY_TYPE=60073`。巡航灯组发给支持该功能的固件，其余使用 `TL1`。
-5. 如需烧录，在转发 App 首页点「USB 烧录 ESP32-C3」。手机需支持 USB OTG。使用[固件和接线说明](../esp32c3-traffic-light/README.md)核对板型，选择内置的 74HC595 单模块固件或导入合并镜像。
+5. 如需烧录，在转发 App 首页点「USB 烧录 ESP32-C3」。手机需支持 USB OTG。使用[固件和接线说明](../esp32c3-traffic-light/README.md)核对板型，选择内置的 C3 v1.2.2 三灯与两位数码管固件或导入合并镜像。
 
 ## 从源码构建
 
@@ -23,3 +23,5 @@ APK 输出为 `app/build/outputs/apk/debug/app-debug.apk`。USB 烧录界面复�
 ## 验证
 
 原版 9.5.0.600013 已在 Android 12 手机上确认进入地图，并收到真实单灯红灯倒计时。实测桥接连接到 C3 的 GATT 服务。试灯、实际导航广播、USB 写入是三个不同的验证环节。
+
+公开下载的桥接 App v1.2.1 与新版签名不同。请先卸载旧桥接 App 再安装新版。

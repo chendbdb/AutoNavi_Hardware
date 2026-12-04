@@ -66,3 +66,8 @@ footer { display: flex; flex-wrap: wrap; gap: 1.25rem; padding: 1.2rem 0; }
 .actions { display: flex; flex-wrap: wrap; gap: .65rem; margin: .8rem 0 1.1rem; }
 .actions .button { margin-top: 0; }
 .table-wrap { margin: .75rem 0; }
+
+
+.sample { margin: .75rem 0; padding: .85rem 1rem; overflow-x: auto; background: #f0f6f3; border: 1px solid var(--line); border-radius: .55rem; }
+.sample code { padding: 0; background: transparent; overflow-wrap: normal; }
+.sample:focus-visible { outline: 3px solid #25816a; outline-offset: 2px; }

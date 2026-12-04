@@ -1,5 +1,6 @@
 package amap.trafficlight.flasher;
 
+import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.PendingIntent;
@@ -21,6 +22,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.provider.OpenableColumns;
+import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
@@ -31,6 +33,7 @@ import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.Spinner;
+import android.widget.Switch;
 import android.widget.TextView;
 
 import com.hoho.android.usbserial.driver.UsbSerialDriver;
@@ -69,6 +72,9 @@ public final class MainActivity extends Activity {
     private TextView firmwareStatus;
     private TextView operationStatus;
     private TextView progressText;
+    private TextView bootStatus;
+    private Switch bootSwitch;
+    private Button bootPermission;
     private String fileName;
     private boolean busy;
     private UsbSerialDriver awaitingPermission;
@@ -121,6 +127,8 @@ public final class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         refreshDevices();
+        updateBootStatus();
+        if (bootSwitch != null) BootReceiver.cancelNotification(this);
     }
 
     @Override
@@ -163,6 +171,10 @@ public final class MainActivity extends Activity {
         add(header, label("ESP32-C3 · USB OTG" + versionLabel(), 14, 0xffade9d2, false), 7);
         page.addView(header);
 
+        if (checkSelfPermission(Manifest.permission.RECEIVE_BOOT_COMPLETED)
+                == PackageManager.PERMISSION_GRANTED) {
+            addBootSettings(page);
+        }
         LinearLayout usbCard = card(page, "USB 设备");
         deviceStatus = label("", 14, MUTED, false);
         add(usbCard, deviceStatus, 6);
@@ -181,7 +193,7 @@ public final class MainActivity extends Activity {
         add(usbCard, label("若连接下载模式失败，按住 BOOT，按一下 RESET，再松开 BOOT 后重试。", 14, MUTED, false), 9);
 
         LinearLayout firmwareCard = card(page, "固件");
-        selectC3 = button("内置 C3 v1.2.1 · 三灯与扩展", false);
+        selectC3 = button("内置 C3 v1.2.2 · 三灯与两位数码管", false);
         selectC3.setOnClickListener(view -> loadFirmware(FirmwareImage.Chip.C3, null));
         add(firmwareCard, selectC3, 10);
         selectFile = button("导入合并固件 .bin", false);
@@ -209,6 +221,53 @@ public final class MainActivity extends Activity {
         add(flashCard, start, 10);
         setContentView(root);
         updateButtons();
+    }
+
+    private void addBootSettings(LinearLayout page) {
+        LinearLayout bootCard = card(page, "启动设置");
+        bootSwitch = new Switch(this);
+        bootSwitch.setText("开机自动启动");
+        bootSwitch.setTextColor(INK);
+        bootSwitch.setMinHeight(dp(48));
+        bootSwitch.setChecked(BootReceiver.isEnabled(this));
+        bootCard.addView(bootSwitch, new LinearLayout.LayoutParams(-1, -2));
+        bootStatus = label("", 14, MUTED, false);
+        add(bootCard, bootStatus, 4);
+        bootPermission = button("允许开机打开界面", false);
+        bootPermission.setOnClickListener(view -> {
+            Intent settings = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:" + getPackageName()));
+            try {
+                startActivity(settings);
+            } catch (android.content.ActivityNotFoundException e) {
+                bootStatus.setText("设备未提供此设置，可通过开机通知打开。");
+            }
+        });
+        add(bootCard, bootPermission, 8);
+        bootSwitch.setOnCheckedChangeListener((view, checked) -> {
+            BootReceiver.setEnabled(this, checked);
+            updateBootStatus();
+            if (checked && Build.VERSION.SDK_INT >= 33 && !BootReceiver.canOpenApp(this)
+                    && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                    != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, 2);
+            }
+        });
+    }
+
+    private void updateBootStatus() {
+        if (bootSwitch == null) return;
+        boolean enabled = bootSwitch.isChecked();
+        boolean canOpen = BootReceiver.canOpenApp(this);
+        bootPermission.setVisibility(enabled && !canOpen ? View.VISIBLE : View.GONE);
+        if (!enabled) {
+            bootStatus.setText("开启后，设备启动时打开烧录工具。");
+        } else if (canOpen) {
+            bootStatus.setText("开机后打开烧录界面，写入固件仍需手动确认。");
+        } else {
+            bootStatus.setText("Android 10 及以上需允许显示在其他应用上层才能自动打开。"
+                    + "也可以开启通知，开机后点通知打开。");
+        }
     }
 
     private String versionLabel() {

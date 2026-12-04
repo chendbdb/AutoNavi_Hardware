@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="ESP32-C3 v1.2.1 原三灯、MCP23017 扩展六灯、蜂鸣器和 74HC595 数码管接线。">
+  <meta name="description" content="C3 v1.2.2 使用原有三只 LED 和一块五针两位 74HC595 数码管。">
   <title>ESP32-C3 接线图 · 高德蓝牙红绿灯</title>
   <link rel="stylesheet" href="./docs.css">
 </head>
@@ -11,72 +11,55 @@
   <div class="layout">
     <aside class="sidebar">
       <a class="brand" href="./">高德蓝牙红绿灯</a>
-      <nav aria-label="接线目录">
-        <a href="#original">原三灯与按钮</a>
-        <a href="#expansion">MCP23017 扩展</a>
-        <a href="#display">74HC595 数码管</a>
+      <nav aria-label="文档目录">
+        <a href="#original">接线图</a>
+        <a href="#display">显示规则</a>
         <a href="./#flasher">下载与烧录</a>
+        <a href="./broadcast.html">高德广播报文</a>
       </nav>
     </aside>
-    <main>
+    <main id="top">
       <header class="hero">
         <h1>ESP32-C3 接线图</h1>
-        <p>适用于 C3 v1.2.1。原三灯始终显示旧版 TL1 的代表灯。新版灯组另送左转和右转扩展灯，数码管显示直行秒数。</p>
+        <p>C3 v1.2.2 使用原有三只 LED 和一块五针两位 74HC595 数码管。</p>
       </header>
       <section id="original">
-        <h2>原三灯与按钮</h2>
+        <h2>三灯与两位数码管</h2>
+        <pre class="sample" tabindex="0"><code>ESP32-C3                        外接器件
+GPIO0 ─── 330 Ω ──── 红 LED ─────┐
+GPIO1 ─── 330 Ω ──── 黄 LED ─────┤
+GPIO2 ─── 330 Ω ──── 绿 LED ─────┤
+GND   ──────────────────────────┴── GND   数码管
+5V    ───────────────────────────── VCC   数码管
+GPIO7 ───────────────────────────── SDI   数码管
+GPIO8 ───────────────────────────── SCLK  数码管
+GPIO9 ───────────────────────────── LOAD  数码管</code></pre>
         <div class="table-wrap"><table>
-          <thead><tr><th>C3</th><th>器件</th><th>接法</th></tr></thead>
-          <tbody>
-            <tr><td>GPIO0</td><td>主红灯</td><td>串 330 Ω 电阻接阳极，阴极接 GND</td></tr>
-            <tr><td>GPIO1</td><td>主黄灯</td><td>串 330 Ω 电阻接阳极，阴极接 GND</td></tr>
-            <tr><td>GPIO2</td><td>主绿灯</td><td>串 330 Ω 电阻接阳极，阴极接 GND</td></tr>
-            <tr><td>GPIO3</td><td>原对向红灯 LED3</td><td>串电阻接阳极，主绿灯时点亮</td></tr>
-            <tr><td>GPIO4</td><td>原对向绿灯 LED4</td><td>串电阻接阳极，主红灯时点亮</td></tr>
-            <tr><td>GPIO21</td><td>按钮</td><td>另一端接 GND，内部上拉</td></tr>
-          </tbody>
-        </table></div>
-        <pre>GPIO0 ── 330 Ω ── 主红 LED ── GND
-GPIO1 ── 330 Ω ── 主黄 LED ── GND
-GPIO2 ── 330 Ω ── 主绿 LED ── GND
-GPIO21 ── 按钮 ── GND</pre>
-        <p>按住按钮时原主灯熄灭、LED3 和 LED4 常亮，松开后恢复原灯态。GPIO2 是启动配置脚，上电或进入下载模式受影响时，暂时断开该灯后重试。</p>
-      </section>
-      <section id="expansion">
-        <h2>MCP23017 扩展六灯和蜂鸣器</h2>
-        <p>MCP23017 使用默认地址 0x20。VDD、RESET 接 3.3 V，GND 和地址脚 A0、A1、A2 接地。SDA、SCL 上拉到 3.3 V，可用一组 4.7 kΩ 电阻。</p>
-        <div class="table-wrap"><table>
-          <thead><tr><th>引脚</th><th>连接</th></tr></thead>
-          <tbody>
-            <tr><td>C3 GPIO5</td><td>MCP23017 SDA</td></tr>
-            <tr><td>C3 GPIO6</td><td>MCP23017 SCL</td></tr>
-            <tr><td>GPA0、GPA1、GPA2</td><td>左转红、黄、绿，各串 330 Ω–1 kΩ 后接阳极，阴极接地</td></tr>
-            <tr><td>GPA3、GPA4、GPA5</td><td>右转红、黄、绿，各串 330 Ω–1 kΩ 后接阳极，阴极接地</td></tr>
-            <tr><td>GPA6</td><td>有源蜂鸣器的高电平驱动输入</td></tr>
-            <tr><td>GPA7、GPB0–GPB7</td><td>预留，当前固件配置为输入</td></tr>
-          </tbody>
-        </table></div>
-        <p>蜂鸣器通过高阻驱动级按额定电压供电并共地。任一有效巡航方向进入最后 3 秒时短鸣一次。较大电流的灯或蜂鸣器使用晶体管或 MOSFET 驱动级。</p>
+<thead><tr><th scope="col">ESP32-C3</th><th scope="col">接到</th></tr></thead>
+<tbody>
+<tr><th scope="row">GPIO0</th><td>红灯阳极，串 330 Ω</td></tr>
+<tr><th scope="row">GPIO1</th><td>黄灯阳极，串 330 Ω</td></tr>
+<tr><th scope="row">GPIO2</th><td>绿灯阳极，串 330 Ω</td></tr>
+<tr><th scope="row">GPIO7</th><td>数码管 SDI</td></tr>
+<tr><th scope="row">GPIO8</th><td>数码管 SCLK</td></tr>
+<tr><th scope="row">GPIO9</th><td>数码管 LOAD</td></tr>
+<tr><th scope="row">5V</th><td>数码管 VCC，按已验证模块供电</td></tr>
+<tr><th scope="row">GND</th><td>数码管 GND 和三灯阴极</td></tr>
+</tbody></table></div>
+        <p>LED 阳极接电阻，阴极接地。用标有 SDI 的输入端。若使用独立 5 V 电源，电源负极须与 C3 共地。实测模块 VCC 用 5 V。换用其他 5 V 模块时，请确认其 SDI、SCLK、LOAD 兼容 C3 的 3.3 V 逻辑，必要时使用电平转换。</p>
+        <p>GPIO2、GPIO8 和 GPIO9 是启动配置脚。外接电路影响上电或进入下载模式时，先断开相关信号，再复位或进入下载模式。</p>
       </section>
       <section id="display">
-        <h2>一块 74HC595 四位数码管模块</h2>
-        <div class="table-wrap"><table>
-          <thead><tr><th>C3</th><th>模块输入</th></tr></thead>
-          <tbody>
-            <tr><td>GPIO10</td><td>DATA、DIO 或 SER</td></tr>
-            <tr><td>GPIO8</td><td>CLK、SCLK 或 SRCLK</td></tr>
-            <tr><td>GPIO7</td><td>LATCH、RCLK 或 STCP</td></tr>
-            <tr><td>GND</td><td>模块 GND</td></tr>
-          </tbody>
-        </table></div>
-        <p>按模块规格供电。3.3 V 模块接 3.3 V。5 V 模块需要确认输入兼容 3.3 V，或加电平转换。GPIO8 是启动配置脚，模块输入需保持开发板原来的启动电平。</p>
-        <p>当前固件采用共阴、高有效段选和位选，先送位选字节再送段选字节。从左到右四位对应位选 bit 0–3，a、b、c、d、e、f、g、dp 对应段选 bit 0–7。成品模块需要核对这项约定。</p>
-        <p>巡航显示直行秒数，旧版 TL1 显示单灯秒数。缺少有效秒数显示「-」，超时或断开后熄屏。固件和烧录镜像已验证，扩展硬件尚未上板验证。</p>
+        <h2>显示规则</h2>
+        <ul>
+          <li>等待蓝牙时，红、黄、绿每 0.5 秒轮流亮。连接后收到灯态前，三灯和数码管熄灭。</li>
+          <li>收到灯态后，三灯和数码管使用同一组代表灯。秒数本地递减，新广播到达时校正。</li>
+          <li>显示 00–99 秒。超过 99 秒或未收到有效秒数时显示 <code>--</code>。本地倒计时到零后显示 <code>00</code>，等下一条灯态。</li>
+          <li>连续 8 秒无有效消息、蓝牙断开，或收到清除指令时，清除旧灯态并熄屏。蓝牙断开后恢复三灯循环。</li>
+        </ul>
+        <p>串口检查使用 115200 波特率和换行结尾。例如发送 <code>TL1,1,R,18</code>，会点亮红灯并从 18 开始倒数。</p>
       </section>
-      <footer>
-        <a href="./">返回下载页</a>
-        <a href="https://github.com/chendbdb/AutoNavi_Hardware/blob/main/esp32c3-traffic-light/WIRING.md">源码接线文档</a>
-      </footer>
+      <footer><a href="./">返回首页</a><a href="#top">返回顶部</a></footer>
     </main>
   </div>
 </body>

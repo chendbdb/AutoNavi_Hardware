@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="整理本项目采集到的 Android Intent Extras，以及巡航补丁的兼容格式。示例只展示与字段说明有关的数据。">
+  <title>高德车机广播报文 · 高德蓝牙红绿灯</title>
+  <link rel="stylesheet" href="./docs.css">
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <a class="brand" href="./">高德蓝牙红绿灯</a>
+      <nav aria-label="文档目录">
+        <a href="#navigation">导航信号灯 60073</a>
+        <a href="#cruise">巡航信号灯 60073</a>
+        <a href="#lane">车道 13012</a>
+        <a href="#guidance">引导 10001 与道路名</a>
+        <a href="./wiring.html">C3 接线图</a>
+      </nav>
+    </aside>
+    <main id="top">
+      <header class="hero">
+        <h1>高德车机广播报文</h1>
+        <p>整理本项目采集到的 Android Intent Extras，以及巡航补丁的兼容格式。示例只展示与字段说明有关的数据。</p>
+      </header>
+      <section id="navigation">
+        <h2>导航信号灯 · KEY_TYPE 60073</h2>
+        <p>以下实测包的 Action 均为 <code>AUTONAVI_STANDARD_BROADCAST_SEND</code>，由 Android 广播发送，字段位于 Intent Extras。<code>KEY_TYPE</code> 为整数，60073 的十六进制写法为 <code>0xEAA9</code>。</p>
+        <div class="table-wrap"><table>
+<thead><tr><th scope="col">字段</th><th scope="col">类型</th><th scope="col">含义</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>trafficLightStatus</code></th><td>Integer</td><td>抓包确认 1 为红灯、4 为绿灯。桥接也识别 -1 为黄灯，本页抓包未列出黄色原包。</td></tr>
+<tr><th scope="row"><code>dir</code></th><td>Integer</td><td>导航灯方向，本例为 1（左转）。巡航数组采用独立方向编码。</td></tr>
+<tr><th scope="row"><code>redLightCountDownSeconds</code></th><td>Integer</td><td>秒数。实测绿灯包也会携带这个字段，应结合灯色读取。</td></tr>
+<tr><th scope="row"><code>greenLightLastSecond</code></th><td>Integer</td><td>绿灯相关字段，示例分别为 0 和 3。具体更新规则尚未核实。</td></tr>
+<tr><th scope="row"><code>waitRound</code></th><td>Integer</td><td>等待轮次相关字段，两例均为 0。</td></tr>
+</tbody></table></div>
+        <h3>实测红灯 · 14 秒</h3>
+        <pre class="sample" tabindex="0"><code>KEY_TYPE                  (Integer) 60073
+dir                       (Integer) 1
+trafficLightStatus        (Integer) 1
+redLightCountDownSeconds  (Integer) 14
+greenLightLastSecond      (Integer) 0
+waitRound                 (Integer) 0</code></pre>
+        <h3>实测绿灯 · 30 秒</h3>
+        <pre class="sample" tabindex="0"><code>KEY_TYPE                  (Integer) 60073
+dir                       (Integer) 1
+trafficLightStatus        (Integer) 4
+redLightCountDownSeconds  (Integer) 30
+greenLightLastSecond      (Integer) 3
+waitRound                 (Integer) 0</code></pre>
+      </section>
+      <section id="cruise">
+        <h2>巡航灯组 · KEY_TYPE 60073</h2>
+        <p>巡航补丁通过 <code>lightsData</code> 字符串发送 JSON 数组。下例是用补丁格式编写的三方向示例。方向按 <code>dir</code> 匹配，1 为左转、2 为直行、3 为右转。数组内灯色 0 为红、1 为绿，桥接兼容 2 为黄。</p>
+        <pre class="sample" tabindex="0"><code>KEY_TYPE (Integer) 60073
+lightsData (String)，将字符串解析成以下 JSON 数组：
+[
+  {"status":0,"countdown":18,"dir":1,"waitNum":0,"showType":1},
+  {"status":1,"countdown":12,"dir":2,"waitNum":0,"showType":1},
+  {"status":0,"countdown":25,"dir":3,"waitNum":0,"showType":1}
+]</code></pre>
+        <p>收到 <code>lightsData="[]"</code>，或 <code>clearLights=true</code>、<code>EXTRA_CLEAR_LIGHTS=true</code> 时，转发 App 会清除灯态。C3 v1.2.2 取代表灯，由同一盏灯提供颜色和秒数。</p>
+      </section>
+      <section id="lane">
+        <h2>车道信息 · KEY_TYPE 13012</h2>
+        <p><code>EXTRA_DRIVE_WAY</code> 为 JSON 字符串。以下实测片段保留车道序号、图标码和推荐标记。不同版本可能带更多属性。</p>
+        <pre class="sample" tabindex="0"><code>KEY_TYPE (Integer) 13012
+EXTRA_DRIVE_WAY (String)，解析后节选：
+{
+  "drive_way_enabled": true,
+  "drive_way_size": 2,
+  "drive_way_info": [
+    {"drive_way_number":0,"drive_way_lane_Back_icon":"17","trafficLaneAdvised":false},
+    {"drive_way_number":1,"drive_way_lane_Back_icon":"19","trafficLaneAdvised":false}
+  ]
+}</code></pre>
+      </section>
+      <section id="guidance">
+        <h2>导航与巡航引导 · KEY_TYPE 10001</h2>
+        <p>以下是一个实测导航引导包的字段节选。同一次采集也记录到巡航样本中的 <code>TYPE=2</code> 和 <code>ICON=0</code>。识别模式时应结合字段和场景。</p>
+        <pre class="sample" tabindex="0"><code>KEY_TYPE      (Integer) 10001
+TYPE          (Integer) 0
+CUR_ROAD_NAME (String)  "无名道路"
+CUR_SPEED     (Integer) 0
+CAR_DIRECTION (Integer) 268
+ICON          (Integer) 2
+CAMERA_DIST   (Integer) -1</code></pre>
+        <h3>当前道路名 · KEY_TYPE 60021</h3>
+        <p>实测的 <code>curRoadName</code> 字符串也可能为空。</p>
+        <pre class="sample" tabindex="0"><code>KEY_TYPE    (Integer) 60021
+curRoadName (String)  "兴达路"</code></pre>
+      </section>
+      <footer><a href="./">返回首页</a><a href="#top">返回顶部</a></footer>
+    </main>
+  </div>
+</body>
+</html>

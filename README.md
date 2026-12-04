@@ -5,9 +5,9 @@
 | 方案 | 安装与下载 | 源码与说明 |
 | --- | --- | --- |
 | 9.1 内置蓝牙红绿灯版 | [9.1 BLE 集成版 APK](https://github.com/chendbdb/AutoNavi_Hardware/releases/download/gg/9.1.apk) | [9.1 构建说明](amap-auto-9.1-minimal-integrated-ble/README.md) |
-| 9.5 原版 + 红绿灯转发 App | [高德官方下载页](https://www.amapauto.com/download) · [转发 App v1.2.1（含 USB 烧录）](https://github.com/chendbdb/AutoNavi_Hardware/releases/download/v1.2.1/AMap-BLE-Bridge-C3-v1.2.1.apk) | [安装、试灯和构建说明](android-amap-ble-bridge/README.md) |
-| ESP32-C3 固件 | [4 MiB 合并固件 v1.2.1](https://github.com/chendbdb/AutoNavi_Hardware/releases/download/v1.2.1/esp32c3-cruise-74hc595.merged.bin) | [固件说明](esp32c3-traffic-light/README.md) · [接线图](esp32c3-traffic-light/WIRING.md) |
-| 独立 USB 烧录工具 | [v1.0.5 APK](https://0tttt.com/files/TrafficLightFirmwareFlasher.apk) | 内置 C3 v1.2.1 · [官网接线图](https://0tttt.com/wiring.html) |
+| 9.5 原版 + 红绿灯转发 App | [高德官方下载页](https://www.amapauto.com/download) · [转发 App v1.2.2（含 USB 烧录）](https://github.com/chendbdb/AutoNavi_Hardware/releases/download/v1.2.2/AMap-BLE-Bridge-C3-v1.2.2.apk) | [安装、试灯和构建说明](android-amap-ble-bridge/README.md) |
+| ESP32-C3 固件 | [4 MiB 合并固件 v1.2.2](https://github.com/chendbdb/AutoNavi_Hardware/releases/download/v1.2.2/esp32c3-three-lights-dual-digit.merged.bin) | [固件说明](esp32c3-traffic-light/README.md) · [接线图](esp32c3-traffic-light/WIRING.md) |
+| 独立 USB 烧录工具 | [v1.0.6 APK](https://0tttt.com/files/TrafficLightFirmwareFlasher.apk) | 内置 C3 v1.2.2 · [官网接线图](https://0tttt.com/wiring.html) |
 
 ## 9.1 内置蓝牙红绿灯版
 
@@ -19,6 +19,6 @@
 
 ## ESP32-C3 固件
 
-主红、黄、绿灯分别接 GPIO0、GPIO1、GPIO2，继续显示旧版 `TL1` 的代表灯。可选 MCP23017 驱动六盏扩展灯和有源蜂鸣器，一块 74HC595 数码管显示直行倒计时。需要刷写时，在转发 App 打开「USB 烧录 ESP32-C3」，选择内置镜像或导入合并固件。
+主红、黄、绿灯分别接 GPIO0、GPIO1、GPIO2。两位 74HC595 数码管的 SDI、SCLK、LOAD 分别接 GPIO7、GPIO8、GPIO9，显示与三灯对应的秒数。独立烧录工具可开启开机自动启动。
 
-[在线文档](https://0tttt.com/) · [GitHub Releases](https://github.com/chendbdb/AutoNavi_Hardware/releases)
+[在线文档](https://0tttt.com/) · [高德广播报文和示例](https://0tttt.com/broadcast.html) · [GitHub Releases](https://github.com/chendbdb/AutoNavi_Hardware/releases)

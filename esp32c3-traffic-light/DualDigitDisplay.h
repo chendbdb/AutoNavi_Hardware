@@ -1,0 +1,58 @@
+#pragma once
+
+#include <Arduino.h>
+
+// Verified on the user's finished module: active-low segments, reversed digits.
+class DualDigitDisplay {
+ public:
+  static constexpr uint8_t SDI = 7;
+  static constexpr uint8_t SCLK = 8;
+  static constexpr uint8_t LOAD = 9;
+
+  void begin() {
+    digitalWrite(LOAD, HIGH);
+    digitalWrite(SCLK, LOW);
+    digitalWrite(SDI, LOW);
+    pinMode(SDI, OUTPUT);
+    pinMode(SCLK, OUTPUT);
+    pinMode(LOAD, OUTPUT);
+    show(-2);
+  }
+
+  // -2 blanks both digits; -1 and values over 99 show two dashes.
+  void show(int seconds) {
+    if (seconds == lastValue) return;
+    lastValue = seconds;
+    uint8_t left = 0;
+    uint8_t right = 0;
+    if (seconds >= 0 && seconds <= 99) {
+      constexpr uint8_t digits[] = {
+          0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F};
+      left = digits[seconds / 10];
+      right = digits[seconds % 10];
+    } else if (seconds != -2) {
+      left = right = 0x40;
+    }
+    digitalWrite(LOAD, LOW);
+    delayMicroseconds(5);
+    sendByte(static_cast<uint8_t>(~right));
+    sendByte(static_cast<uint8_t>(~left));
+    delayMicroseconds(5);
+    digitalWrite(LOAD, HIGH);
+    delayMicroseconds(5);
+  }
+
+ private:
+  int lastValue = -3;
+
+  static void sendByte(uint8_t value) {
+    for (int bit = 7; bit >= 0; bit--) {
+      digitalWrite(SCLK, LOW);
+      digitalWrite(SDI, (value >> bit) & 1);
+      delayMicroseconds(5);
+      digitalWrite(SCLK, HIGH);
+      delayMicroseconds(5);
+      digitalWrite(SCLK, LOW);
+    }
+  }
+};

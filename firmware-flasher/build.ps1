@@ -110,7 +110,7 @@ if (!(Test-Path -LiteralPath $Keystore)) {
         '-dname', 'CN=Android Debug,O=Android,C=US', '-keyalg', 'RSA', '-keysize', '2048', '-validity', '10000')
 }
 $signed = Join-Path $temp 'signed.apk'
-$output = Join-Path $dist 'TrafficLightFirmwareFlasher-C3.apk'
+$output = Join-Path $dist 'TrafficLightFirmwareFlasher.apk'
 $signer = Join-Path $sdkTools 'lib/apksigner.jar'
 Run-Tool $java @('-jar', $signer, 'sign', '--ks', $Keystore, '--ks-pass', 'pass:android', '--key-pass', 'pass:android',
     '--ks-key-alias', 'androiddebugkey', '--v4-signing-enabled', 'false', '--out', $signed, $aligned)
