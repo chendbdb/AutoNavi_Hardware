@@ -5,11 +5,11 @@
 | 方案 | 安装与下载 | 源码与说明 |
 | --- | --- | --- |
 | 9.1 内置蓝牙红绿灯版 | [现有 APK](https://github.com/chendbdb/AutoNavi_Hardware/releases/download/gg/9.1.apk) · [加速](https://ghfast.top/https://github.com/chendbdb/AutoNavi_Hardware/releases/download/gg/9.1.apk) | [9.1 构建说明](amap-auto-9.1-minimal-integrated-ble/README.md) |
-| 9.5 原版 + 红绿灯转发 App | [官网直链](https://0tttt.com/files/v1.3.2/AMap-BLE-Bridge-C3-v1.3.2.apk) · [加速](https://ghfast.top/https://github.com/chendbdb/AutoNavi_Hardware/releases/download/v1.3.2/AMap-BLE-Bridge-C3-v1.3.2.apk) | [安装、试灯和构建说明](android-amap-ble-bridge/README.md) |
+| 9.5 原版 + 红绿灯转发 App | [v1.3.3 官网直链](https://0tttt.com/files/v1.3.3/AMap-BLE-Bridge-C3-v1.3.3.apk) · [加速](https://ghfast.top/https://github.com/chendbdb/AutoNavi_Hardware/releases/download/v1.3.3/AMap-BLE-Bridge-C3-v1.3.3.apk) | [安装、试灯和构建说明](android-amap-ble-bridge/README.md) |
 | ESP32-C3 固件 | [官网直链](https://0tttt.com/files/v1.3.2/esp32c3-three-lights-dual-digit.merged.bin) · [加速](https://ghfast.top/https://github.com/chendbdb/AutoNavi_Hardware/releases/download/v1.3.2/esp32c3-three-lights-dual-digit.merged.bin) | [固件说明](esp32c3-traffic-light/README.md) · [接线图](esp32c3-traffic-light/WIRING.md) |
 | 独立 USB 烧录工具 | [官网直链](https://0tttt.com/files/TrafficLightFirmwareFlasher.apk) · [加速](https://ghfast.top/https://github.com/chendbdb/AutoNavi_Hardware/releases/download/v1.3.2/TrafficLightFirmwareFlasher-v1.0.7.apk) | 内置 C3 v1.3.2 · [官网接线图](https://0tttt.com/wiring.html) |
 
-[v1.3.2 更新说明](RELEASE-v1.3.2.md)
+[v1.3.3 订正版说明](RELEASE-v1.3.3.md) · [v1.3.2 更新说明](RELEASE-v1.3.2.md)
 
 ## 9.1 内置蓝牙红绿灯版
 

@@ -50,6 +50,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public final class MainActivity extends Activity {
+    private static final String BUILT_IN_C3_NAME = "内置 C3 v1.3.2 · 巡航直行优先";
     private static final String USB_PERMISSION = "amap.trafficlight.flasher.USB_PERMISSION";
     private static final int PICK_FIRMWARE = 1;
     private static final int BACKGROUND = 0xfff1f5f3;
@@ -193,7 +194,7 @@ public final class MainActivity extends Activity {
         add(usbCard, label("若连接下载模式失败，按住 BOOT，按一下 RESET，再松开 BOOT 后重试。", 14, MUTED, false), 9);
 
         LinearLayout firmwareCard = card(page, "固件");
-        selectC3 = button("内置 C3 v1.2.2 · 三灯与两位数码管", false);
+        selectC3 = button(BUILT_IN_C3_NAME, false);
         selectC3.setOnClickListener(view -> loadFirmware(FirmwareImage.Chip.C3, null));
         add(firmwareCard, selectC3, 10);
         selectFile = button("导入合并固件 .bin", false);
@@ -345,8 +346,7 @@ public final class MainActivity extends Activity {
         setBusy(true);
         worker.execute(() -> {
             try {
-                String name = bundled == null ? displayName(uri)
-                        : "内置 " + bundled.label + " v1.2.1 三灯与扩展";
+                String name = bundled == null ? displayName(uri) : BUILT_IN_C3_NAME;
                 try (InputStream input = bundled == null ? getContentResolver().openInputStream(uri)
                         : getAssets().open("firmware/" + bundled.asset + ".merged.bin")) {
                     if (input == null) throw new IOException("无法读取固件文件");
