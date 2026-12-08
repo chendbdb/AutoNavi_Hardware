@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="整理本项目采集到的 Android Intent Extras，以及巡航补丁的兼容格式。示例只展示与字段说明有关的数据。">
   <title>高德车机广播报文 · 高德蓝牙红绿灯</title>
-  <link rel="stylesheet" href="./docs.css">
+  <link rel="stylesheet" href="./docs.css?v=1.3.2">
 </head>
 <body>
   <div class="layout">
@@ -61,7 +61,7 @@ lightsData (String)，将字符串解析成以下 JSON 数组：
   {"status":1,"countdown":12,"dir":2,"waitNum":0,"showType":1},
   {"status":0,"countdown":25,"dir":3,"waitNum":0,"showType":1}
 ]</code></pre>
-        <p>收到 <code>lightsData="[]"</code>，或 <code>clearLights=true</code>、<code>EXTRA_CLEAR_LIGHTS=true</code> 时，转发 App 会清除灯态。C3 v1.2.2 取代表灯，由同一盏灯提供颜色和秒数。</p>
+        <p>收到 <code>lightsData="[]"</code>，或 <code>clearLights=true</code>、<code>EXTRA_CLEAR_LIGHTS=true</code> 时，转发 App 会清除灯态。v1.3.2 主显示优先读取直行 <code>dir=2</code>。全屏保留其他方向。</p>
       </section>
       <section id="lane">
         <h2>车道信息 · KEY_TYPE 13012</h2>

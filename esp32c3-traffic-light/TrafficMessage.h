@@ -48,9 +48,12 @@ inline bool parseTrafficFrame(const uint8_t* data, size_t size, TrafficMessage& 
   }
   uint32_t sequence = 0;
   for (size_t i = 0; i < 4; i++) sequence |= static_cast<uint32_t>(data[i]) << (8 * i);
-  // Use the representative lamp for both the original LEDs and the countdown.
-  result = {sequence, static_cast<char>(data[4]),
-            static_cast<uint16_t>(data[5] | (static_cast<uint16_t>(data[6]) << 8))};
+  constexpr size_t representativeOffset = 4;
+  constexpr size_t straightOffset = 10;
+  const size_t mainOffset = data[straightOffset] == 'O' ? representativeOffset : straightOffset;
+  result = {sequence, static_cast<char>(data[mainOffset]),
+            static_cast<uint16_t>(data[mainOffset + 1] |
+                                  (static_cast<uint16_t>(data[mainOffset + 2]) << 8))};
   return true;
 }
 

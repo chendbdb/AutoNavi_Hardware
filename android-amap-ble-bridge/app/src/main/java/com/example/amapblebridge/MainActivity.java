@@ -3,14 +3,20 @@ package com.example.amapblebridge;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
-import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
-import android.content.IntentFilter;
 import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
+import android.text.TextUtils;
 import android.view.View;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -20,18 +26,27 @@ import java.util.List;
 @SuppressLint({"UnspecifiedRegisterReceiverFlag", "SetTextI18n"})
 public final class MainActivity extends Activity {
     private static final int REQUEST_PERMISSIONS = 7;
+    private static final int REQUEST_OVERLAY = 8;
 
     private TextView status;
     private TextView raw;
-
-    private final BroadcastReceiver stateReceiver = new BroadcastReceiver() {
-        @Override
-        public void onReceive(Context context, Intent intent) {
-            String state = intent.getStringExtra(BridgeConfig.EXTRA_STATE);
-            if (state != null) status.setText(state);
-
-            String value = intent.getStringExtra(BridgeConfig.EXTRA_RAW);
-            if (value != null && !value.isEmpty()) raw.setText(value);
+    private TextView buzzerStatus;
+    private SignalPanel panel;
+    private Button overlay;
+    private int idleStatus = R.string.status_idle;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable refresh = new Runnable() {
+        @Override public void run() {
+            panel.render();
+            updateText(status, BridgeService.currentStatus == null
+                    ? getString(idleStatus) : BridgeService.currentStatus);
+            updateText(buzzerStatus, BridgeService.buzzerStatus == null
+                    ? "连接设备后同步设置" : BridgeService.buzzerStatus);
+            updateText(overlay, OverlayService.isRunning() ? "关闭悬浮窗" : "开启悬浮窗");
+            if (raw.getVisibility() == View.VISIBLE) {
+                updateText(raw, LiveSignals.raw.isEmpty() ? getString(R.string.raw_waiting) : LiveSignals.raw);
+            }
+            handler.postDelayed(this, 250);
         }
     };
 
@@ -43,6 +58,23 @@ public final class MainActivity extends Activity {
 
         status = findViewById(R.id.text_status);
         raw = findViewById(R.id.text_raw);
+        buzzerStatus = findViewById(R.id.text_buzzer_status);
+        panel = new SignalPanel(this, SignalPanel.Size.PREVIEW);
+        ((FrameLayout) findViewById(R.id.signal_preview)).addView(panel);
+        Switch buzzer = findViewById(R.id.switch_buzzer);
+        android.content.SharedPreferences settings = getSharedPreferences(BridgeConfig.SETTINGS, Context.MODE_PRIVATE);
+        buzzer.setChecked(settings.getBoolean(BridgeConfig.BUZZER_ENABLED, true));
+        buzzer.setOnCheckedChangeListener((button, checked) ->
+                settings.edit().putBoolean(BridgeConfig.BUZZER_ENABLED, checked).apply());
+        overlay = findViewById(R.id.button_overlay);
+        overlay.setOnClickListener(view -> toggleOverlay());
+        findViewById(R.id.button_fullscreen).setOnClickListener(view ->
+                startActivity(new Intent(this, SignalScreenActivity.class)));
+        findViewById(R.id.button_diagnostics).setOnClickListener(view -> {
+            boolean show = raw.getVisibility() != View.VISIBLE;
+            raw.setVisibility(show ? View.VISIBLE : View.GONE);
+            ((Button) view).setText(show ? "收起广播诊断" : "查看广播诊断");
+        });
 
         findViewById(R.id.button_start).setOnClickListener(v -> startBridge());
         findViewById(R.id.button_stop).setOnClickListener(v -> stopBridge());
@@ -57,25 +89,45 @@ public final class MainActivity extends Activity {
     @Override
     protected void onStart() {
         super.onStart();
-        IntentFilter filter = new IntentFilter(BridgeConfig.ACTION_STATE);
-        if (Build.VERSION.SDK_INT >= 33) {
-            registerReceiver(stateReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
-        } else {
-            registerReceiver(stateReceiver, filter);
-        }
+        LiveSignals.acquire(this);
+        refresh.run();
     }
 
     @Override
     protected void onStop() {
-        unregisterReceiver(stateReceiver);
+        handler.removeCallbacks(refresh);
+        LiveSignals.release(this);
         super.onStop();
     }
 
     private void styleSystemBars() {
-        getWindow().setStatusBarColor(0xFF075D3C);
-        getWindow().setNavigationBarColor(0xFFF3F6F4);
+        getWindow().setStatusBarColor(0xFFF2F5FA);
+        getWindow().setNavigationBarColor(0xFFF2F5FA);
         getWindow().getDecorView().setSystemUiVisibility(
-                View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+                View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+    }
+
+    private void toggleOverlay() {
+        Intent service = new Intent(this, OverlayService.class);
+        if (OverlayService.isRunning()) {
+            stopService(service);
+        } else if (Settings.canDrawOverlays(this)) {
+            startForegroundService(service);
+        } else {
+            startActivityForResult(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:" + getPackageName())), REQUEST_OVERLAY);
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQUEST_OVERLAY) return;
+        if (Settings.canDrawOverlays(this)) {
+            startForegroundService(new Intent(this, OverlayService.class));
+        } else {
+            Toast.makeText(this, "请允许显示在其他应用上层", Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void startBridge() {
@@ -84,15 +136,15 @@ public final class MainActivity extends Activity {
             requestPermissions(missing.toArray(new String[0]), REQUEST_PERMISSIONS);
             return;
         }
+        idleStatus = R.string.status_idle;
         Intent intent = new Intent(this, BridgeService.class)
                 .setAction(BridgeService.ACTION_START);
         startForegroundService(intent);
     }
 
     private void stopBridge() {
-        Intent intent = new Intent(this, BridgeService.class)
-                .setAction(BridgeService.ACTION_STOP);
-        startService(intent);
+        stopService(new Intent(this, BridgeService.class));
+        idleStatus = R.string.status_stopped;
         status.setText(R.string.status_stopped);
     }
 
@@ -117,6 +169,7 @@ public final class MainActivity extends Activity {
                 denied |= result != PackageManager.PERMISSION_GRANTED;
             }
             if (denied) {
+                idleStatus = R.string.status_permission_denied;
                 status.setText(R.string.status_permission_denied);
             } else {
                 startBridge();
@@ -140,5 +193,9 @@ public final class MainActivity extends Activity {
         if (checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) {
             list.add(permission);
         }
+    }
+
+    private static void updateText(TextView view, String value) {
+        if (!TextUtils.equals(view.getText(), value)) view.setText(value);
     }
 }

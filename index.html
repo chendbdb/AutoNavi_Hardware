@@ -3,116 +3,118 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="高德车机版 9.1 内置蓝牙版、9.5 原版配独立信号灯转发 App，以及 ESP32-C3 固件和接线。">
+  <meta name="description" content="高德车机信号灯转发 App、ESP32-C3 固件、接线与广播说明。">
   <title>高德蓝牙红绿灯 · 下载与使用</title>
-  <link rel="stylesheet" href="./docs.css">
+  <link rel="stylesheet" href="./docs.css?v=1.3.2">
 </head>
-<body>
-  <div class="layout">
-    <aside class="sidebar">
+<body class="product-page">
+  <header class="site-bar">
+    <div class="site-bar-inner">
       <a class="brand" href="#top">高德蓝牙红绿灯</a>
-      <nav aria-label="文档目录">
-        <a href="#amap91">9.1 内置蓝牙版</a>
-        <a href="#amap95">9.5 原版与转发 App</a>
-        <a href="#c3">ESP32-C3 固件</a>
-        <a href="#flasher">独立烧录工具</a>
-        <a href="./wiring.html">接线图与模块</a>
-        <a href="./broadcast.html">高德广播报文</a>
-        <a href="#troubleshooting">排查与验证</a>
+      <nav aria-label="网站导航">
+        <a href="#downloads">下载</a>
+        <a href="./wiring.html">接线</a>
+        <a href="./broadcast.html">广播报文</a>
       </nav>
-    </aside>
-    <main id="top">
-      <header class="hero">
-        <h1>高德蓝牙红绿灯</h1>
-        <p>把高德车机版的灯色和倒计时转发给 ESP32-C3 外接信号灯。C3 v1.2.2 在三只主灯旁增加两位数码管，显示同一灯态的剩余秒数。</p>
-      </header>
-      <section id="amap91">
-        <h2>9.1 内置蓝牙红绿灯版</h2>
-        <p>高德车机版 9.1.0.600087 的集成版。在高德应用内处理红绿灯广播和蓝牙连接。</p>
+    </div>
+  </header>
+  <main id="top">
+    <header class="hero product-hero">
+      <div class="hero-copy">
+        <p class="version">v1.3.2</p>
+        <h1>巡航主灯，<br>优先显示直行。</h1>
+        <p>把高德车机灯态送到 ESP32-C3。主灯和数码管同步显示直行信号，点悬浮窗查看三方向灯态、车道和当前道路。</p>
         <div class="actions">
-          <a class="button primary" href="https://github.com/chendbdb/AutoNavi_Hardware/releases/download/gg/9.1.apk">下载 9.1 内置蓝牙版</a>
-          <a class="button" href="https://github.com/chendbdb/AutoNavi_Hardware/tree/main/amap-auto-9.1-minimal-integrated-ble">构建说明</a>
+          <a class="button primary" href="#downloads">下载新版</a>
+          <a class="button" href="#updates">查看更新</a>
         </div>
-        <ol>
-          <li>安装 APK，给 C3 上电，并开启 Android 蓝牙。</li>
-          <li>打开高德，在「设置 → 其他 → 信号灯蓝牙」或通知栏进入蓝牙设置，授予所需权限。</li>
-          <li>等待设备 <code>AMAP-TRAFFIC-LIGHT</code> 连上，用红、黄、绿、关按钮试灯，再开始巡航。</li>
-        </ol>
-        <p>此包与高德 9.5 原版使用相同包名。切换路线前先备份需要保留的高德数据，覆盖安装取决于签名和内部版本号。</p>
-      </section>
-      <section id="amap95">
-        <h2>9.5 原版 + 红绿灯转发 App</h2>
-        <p>高德 9.5.0.600013 从高德官方渠道下载安装。另装「高德信号灯蓝牙桥接」，在这个 App 内启动转发和 USB 烧录。桥接 App 需要 Android 8.0 或以上版本。已安装官网转发 App v1.2.1 时，请先卸载旧桥接 App 再安装新版。</p>
-        <div class="actions">
-          <a class="button primary" href="https://mapdownload.autonavi.com/apps/auto/manual/V950/Auto_9.5.0.600013_release_signed.apk?u=92e92bdf7e845379bdfbd10b93b761a5">从高德官网下载 9.5</a>
-          <a class="button" href="https://github.com/chendbdb/AutoNavi_Hardware/releases/download/v1.2.2/AMap-BLE-Bridge-C3-v1.2.2.apk">下载转发 App v1.2.2 · 含烧录工具</a>
-        </div>
-        <ol>
-          <li>安装并打开高德 9.5 原版，确认能进入地图。</li>
-          <li>打开转发 App，点「启动桥接」。Android 12 及以上允许「附近的设备」，较旧版本授予蓝牙扫描所需的位置权限。</li>
-          <li>等 App 显示已连接 C3，再打开高德开始导航或巡航。实测原版 9.5 发过单组红灯倒计时，是否有数据取决于当前导航场景和路口覆盖。</li>
-          <li>需要烧录时，在同一个转发 App 点「USB 烧录 ESP32-C3」。</li>
-        </ol>
-        <p>转发 App 监听本机 Android 广播 <code>AUTONAVI_STANDARD_BROADCAST_SEND</code> 中的 <code>KEY_TYPE=60073</code>，并通过 BLE 转发灯态。<a href="./broadcast.html">查看字段说明和报文示例</a>。</p>
-      </section>
-      <section id="c3">
-        <h2>ESP32-C3 固件</h2>
-        <p>4 MiB 合并镜像。三只主灯和两位 74HC595 数码管显示同一组灯色和倒计时，兼容 9.1 内置蓝牙版和 9.5 转发 App。</p>
-        <div class="actions">
-          <a class="button primary" href="https://github.com/chendbdb/AutoNavi_Hardware/releases/download/v1.2.2/esp32c3-three-lights-dual-digit.merged.bin">下载 C3 合并固件 v1.2.2</a>
-          <a class="button" href="./wiring.html">完整接线图</a>
-          <a class="button" href="https://github.com/chendbdb/AutoNavi_Hardware/releases/download/v1.2.2/SHA256SUMS.txt">SHA-256 校验</a>
-        </div>
-        <div class="table-wrap"><table>
-<thead><tr><th scope="col">ESP32-C3</th><th scope="col">接到</th></tr></thead>
-<tbody>
-<tr><th scope="row">GPIO0</th><td>红灯阳极，串 330 Ω</td></tr>
-<tr><th scope="row">GPIO1</th><td>黄灯阳极，串 330 Ω</td></tr>
-<tr><th scope="row">GPIO2</th><td>绿灯阳极，串 330 Ω</td></tr>
-<tr><th scope="row">GPIO7</th><td>数码管 SDI</td></tr>
-<tr><th scope="row">GPIO8</th><td>数码管 SCLK</td></tr>
-<tr><th scope="row">GPIO9</th><td>数码管 LOAD</td></tr>
-<tr><th scope="row">5V</th><td>数码管 VCC，按已验证模块供电</td></tr>
-<tr><th scope="row">GND</th><td>数码管 GND 和三灯阴极</td></tr>
-</tbody></table></div>
-        <p>独立 LED 各串 330 Ω 电阻。模块和三只 LED 与 C3 共地。详见<a href="./wiring.html">新版接线图</a>。
-        </p>
-        <ol id="flash">
-          <li>用 USB OTG 数据线连接手机和开发板，打开转发 App 内的烧录工具，刷新 USB 设备并检测芯片。</li>
-          <li>选择内置 C3 固件，或导入上面的合并镜像。导入镜像从 <code>0x0</code> 写入，覆盖范围内的原数据可能被擦除。</li>
-          <li>开始烧录并授权 USB，等待「Flash 校验通过」，再按 RESET 或 EN 重启。</li>
-        </ol>
-      </section>
-      <section id="flasher">
-        <h2>独立烧录工具 v1.0.6</h2>
-        <p>支持 Android 6.0 及以上和 USB OTG。内置 C3 v1.2.2 固件。</p>
-        <p>在「启动设置」开启「开机自动启动」，默认关闭。Android 10 及以上可点「允许开机打开界面」，在系统设置为此 App 开启「显示在其他应用上层」。若只允许通知，可在开机后点通知打开。部分车机还需要在系统里允许应用自启动。写入固件仍需手动确认。</p>
-        <p>官网 v1.0.5 与新版签名不同，请先卸载旧版再安装。</p>
-        <div class="actions">
-          <a class="button primary" href="./files/TrafficLightFirmwareFlasher.apk">下载独立烧录工具 v1.0.6</a>
-          <a class="button" href="./files/TrafficLightFirmwareFlasher.apk.sha256">烧录工具 SHA-256</a>
-          <a class="button" href="./wiring.html">查看接线说明</a>
-        </div>
-        <ol>
-          <li>打开工具，用 USB OTG 数据线连接 C3，刷新设备并检测芯片。</li>
-          <li>选择「内置 C3 v1.2.2 · 三灯与两位数码管」，或导入上方的 C3 合并固件。</li>
-          <li>点击开始烧录，等待「Flash 校验通过」，按 RESET 或 EN 重启。</li>
-        </ol>
-      </section>
-      <section id="troubleshooting">
-        <h2>排查与验证</h2>
-        <dl class="faq">
-          <div><dt>看不到 USB 设备</dt><dd>检查 OTG、数据线和串口。进入下载模式失败时，按住 BOOT，再按一下 RESET 或 EN，松开 BOOT 后重试。</dd></div>
-          <div><dt>已连接 C3，导航时没有灯态</dt><dd>先用转发 App 的试灯按钮排查硬件，再查看 App 是否收到了高德广播。一次试灯成功只验证蓝牙链路和灯板。</dd></div>
-          <div><dt>想核对下载文件</dt><dd>发布页提供版本说明和 SHA-256 校验清单。9.5 原版由高德官方提供下载。</dd></div>
-        </dl>
-      </section>
-      <footer>
-        <a href="https://github.com/chendbdb/AutoNavi_Hardware/releases/latest">GitHub Releases</a>
-        <a href="https://github.com/chendbdb/AutoNavi_Hardware">项目源码</a>
-        <a href="#top">返回顶部</a>
-      </footer>
-    </main>
-  </div>
+      </div>
+      <div class="hero-preview" aria-hidden="true">
+        <div class="preview-top"><span>↑</span><span>直行信号</span></div>
+        <div class="preview-value">12</div>
+        <div class="preview-status"><i></i>绿灯</div>
+      </div>
+    </header>
+
+    <section id="downloads">
+      <h2>下载</h2>
+      <div class="downloads">
+        <article class="download" id="amap95">
+          <h3>Android 转发 App</h3>
+          <p>Android 8.0 及以上。适合搭配高德 9.5 原版，支持悬浮窗、全屏和 USB 烧录。</p>
+          <div class="actions">
+            <a class="button primary" href="./files/v1.3.2/AMap-BLE-Bridge-C3-v1.3.2.apk">本站下载</a>
+            <a class="button" href="https://ghfast.top/https://github.com/chendbdb/AutoNavi_Hardware/releases/download/v1.3.2/AMap-BLE-Bridge-C3-v1.3.2.apk">GitHub 加速</a>
+            <a class="text-link" href="https://github.com/chendbdb/AutoNavi_Hardware/releases/download/v1.3.2/AMap-BLE-Bridge-C3-v1.3.2.apk">GitHub 原址</a>
+          </div>
+          <a class="text-link" href="https://www.amapauto.com/download">高德车机版官方下载</a>
+        </article>
+        <article class="download" id="c3">
+          <h3>ESP32-C3 合并固件</h3>
+          <p>4 MiB，从 0x0 写入。适用于 GPIO0/1/2 三灯、GPIO7/8/9 两位 74HC595 数码管和可选 GPIO3 无源蜂鸣器。</p>
+          <div class="actions">
+            <a class="button primary" href="./files/v1.3.2/esp32c3-three-lights-dual-digit.merged.bin">本站下载</a>
+            <a class="button" href="https://ghfast.top/https://github.com/chendbdb/AutoNavi_Hardware/releases/download/v1.3.2/esp32c3-three-lights-dual-digit.merged.bin">GitHub 加速</a>
+            <a class="text-link" href="https://github.com/chendbdb/AutoNavi_Hardware/releases/download/v1.3.2/esp32c3-three-lights-dual-digit.merged.bin">GitHub 原址</a>
+          </div>
+          <a class="text-link" href="./wiring.html">查看接线图</a>
+        </article>
+        <article class="download" id="flasher">
+          <h3>独立 USB 烧录工具</h3>
+          <p>Android 6.0 及以上，手机需支持 USB OTG。工具已内置本版 C3 固件。</p>
+          <div class="actions">
+            <a class="button primary" href="./files/TrafficLightFirmwareFlasher.apk">本站下载</a>
+            <a class="button" href="https://ghfast.top/https://github.com/chendbdb/AutoNavi_Hardware/releases/download/v1.3.2/TrafficLightFirmwareFlasher-v1.0.7.apk">GitHub 加速</a>
+            <a class="text-link" href="https://github.com/chendbdb/AutoNavi_Hardware/releases/download/v1.3.2/TrafficLightFirmwareFlasher-v1.0.7.apk">GitHub 原址</a>
+          </div>
+        </article>
+        <article class="download" id="amap91">
+          <h3>高德 9.1 内置蓝牙版</h3>
+          <p>在高德「设置 → 其他 → 信号灯蓝牙」中连接外接信号灯。切换高德版本前请备份所需数据。</p>
+          <div class="actions">
+            <a class="button primary" href="https://ghfast.top/https://github.com/chendbdb/AutoNavi_Hardware/releases/download/gg/9.1.apk">GitHub 加速</a>
+            <a class="text-link" href="https://github.com/chendbdb/AutoNavi_Hardware/releases/download/gg/9.1.apk">GitHub 原址</a>
+          </div>
+        </article>
+      </div>
+      <p class="download-note"><a href="./files/v1.3.2/SHA256SUMS.txt">SHA-256 校验</a><span>GitHub 加速由第三方提供。</span></p>
+      <p class="download-note">转发 App v1.2.2 的签名与本版不同，升级前需卸载旧转发 App。</p>
+    </section>
+
+    <section id="updates">
+      <h2>本次更新</h2>
+      <div class="downloads updates">
+        <article class="download">
+          <h3>直行优先</h3>
+          <p>巡航收到有效直行灯时，C3 主灯、数码管、App 首页和悬浮窗同步显示直行灯色与倒计时。直行缺失时，沿用有效代表灯。</p>
+        </article>
+        <article class="download">
+          <h3>一屏查看路口</h3>
+          <p>点击悬浮窗，展开左转、直行、右转灯态。实际车道数量和各车道通行方向独立显示，底部显示当前道路名称。</p>
+        </article>
+        <article class="download">
+          <h3>可关闭的提示音</h3>
+          <p>GPIO3 无源蜂鸣器用不同的短音提示连接和断开。主红灯或绿灯最后 5 秒逐渐升高音调并加快节奏，转发 App 可关闭提示音。</p>
+        </article>
+      </div>
+      <a class="text-link release-link" href="https://github.com/chendbdb/AutoNavi_Hardware/releases/tag/v1.3.2">完整发布说明</a>
+    </section>
+
+    <section id="troubleshooting">
+      <h2>开始使用</h2>
+      <ol id="flash">
+        <li>按接线图接好 C3 的主灯和数码管。需要烧录时，连接 USB OTG，在工具中选择内置 C3 固件，或从 0x0 写入本站提供的合并镜像。</li>
+        <li>使用高德 9.5 时，打开转发 App，点「启动桥接」并授权蓝牙。连接 AMAP-TRAFFIC-LIGHT 后可手动试灯。</li>
+        <li>开启悬浮窗后授予「显示在其他应用上层」，再返回高德巡航。实际可见的数据取决于高德版本、广播和路口覆盖。</li>
+      </ol>
+      <p><a href="./broadcast.html">查看广播字段与样本</a></p>
+    </section>
+
+    <footer>
+      <a href="https://github.com/chendbdb/AutoNavi_Hardware">GitHub 源码</a>
+      <a href="./wiring.html">硬件接线</a>
+      <a href="./broadcast.html">高德广播</a>
+    </footer>
+  </main>
 </body>
 </html>

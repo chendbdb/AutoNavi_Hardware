@@ -19,10 +19,9 @@ import android.bluetooth.le.ScanCallback;
 import android.bluetooth.le.ScanFilter;
 import android.bluetooth.le.ScanResult;
 import android.bluetooth.le.ScanSettings;
-import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
-import android.content.IntentFilter;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Handler;
@@ -55,24 +54,18 @@ public final class BridgeService extends Service {
     private BluetoothGatt gatt;
     private BluetoothGattCharacteristic commandCharacteristic;
     private BluetoothGattCharacteristic cruiseCharacteristic;
+    private BluetoothGattCharacteristic buzzerCharacteristic;
+    private SharedPreferences settings;
+    private boolean buzzerPending;
+    private int buzzerAttempts;
     private TrafficLight pendingCommand;
     private boolean writeInFlight;
     private boolean scanning;
-    private boolean receiverRegistered;
-
-    private final BroadcastReceiver amapReceiver = new BroadcastReceiver() {
-        @Override
-        public void onReceive(Context context, Intent intent) {
-            AmapTrafficLightParser.ParseResult parsed =
-                    AmapTrafficLightParser.parse(intent);
-            if (parsed.ignored) return;
-            if (parsed.error) {
-                publish("广播解析错误：" + parsed.message, String.valueOf(intent.getExtras()));
-                return;
-            }
-            sendLight(parsed.light);
-            publish("高德：" + parsed.light + "（" + parsed.message + "）",
-                    String.valueOf(intent.getExtras()));
+    static String currentStatus;
+    static String buzzerStatus;
+    private final SharedPreferences.OnSharedPreferenceChangeListener settingsListener = (prefs, key) -> {
+        if (BridgeConfig.BUZZER_ENABLED.equals(key) && buzzerCharacteristic != null) {
+            queueBuzzerSetting();
         }
     };
 
@@ -106,6 +99,9 @@ public final class BridgeService extends Service {
                 publish("BLE 已断开，正在重连…", "");
                 commandCharacteristic = null;
                 cruiseCharacteristic = null;
+                buzzerCharacteristic = null;
+                buzzerPending = false;
+                buzzerStatus = null;
                 writeInFlight = false;
                 pendingCommand = null;
                 closeGatt(bluetoothGatt);
@@ -127,13 +123,17 @@ public final class BridgeService extends Service {
                     ? null : service.getCharacteristic(BridgeConfig.COMMAND_UUID);
             cruiseCharacteristic = service == null ? null
                     : service.getCharacteristic(UUID.fromString(CruiseLights.CHARACTERISTIC_UUID));
+            buzzerCharacteristic = service == null ? null
+                    : service.getCharacteristic(BridgeConfig.BUZZER_UUID);
             if (commandCharacteristic == null) {
                 publish("设备缺少约定的 BLE 服务，请确认烧录的是本项目固件", "");
                 reconnectLater();
                 return;
             }
-            publish("桥接运行中：已连接 " + BridgeConfig.DEVICE_NAME, "");
-            flushPending();
+            buzzerStatus = buzzerCharacteristic == null ? "设备固件暂不支持 App 控制蜂鸣器" : "正在同步到设备";
+            publish("已连接 " + BridgeConfig.DEVICE_NAME, "");
+            if (buzzerCharacteristic != null) queueBuzzerSetting();
+            else flushPending();
         }
 
         @Override
@@ -142,8 +142,17 @@ public final class BridgeService extends Service {
                                           int status) {
             if (bluetoothGatt != gatt) return;
             writeInFlight = false;
+            if (characteristic == buzzerCharacteristic) {
+                if (status != BluetoothGatt.GATT_SUCCESS) {
+                    retryBuzzerSetting();
+                } else if (!buzzerPending) {
+                    buzzerStatus = settings.getBoolean(BridgeConfig.BUZZER_ENABLED, true)
+                            ? "设备提示音已开启" : "设备已静音";
+                }
+            }
             if (status != BluetoothGatt.GATT_SUCCESS) {
                 publish("BLE 写入失败：" + status, "");
+                if (characteristic == buzzerCharacteristic && buzzerPending) return;
             }
             flushPending();
         }
@@ -157,13 +166,16 @@ public final class BridgeService extends Service {
         BluetoothManager manager = getSystemService(BluetoothManager.class);
         adapter = manager == null ? null : manager.getAdapter();
 
-        IntentFilter filter = new IntentFilter(BridgeConfig.AMAP_ACTION);
-        if (Build.VERSION.SDK_INT >= 33) {
-            registerReceiver(amapReceiver, filter, Context.RECEIVER_EXPORTED);
-        } else {
-            registerReceiver(amapReceiver, filter);
-        }
-        receiverRegistered = true;
+        settings = getSharedPreferences(BridgeConfig.SETTINGS, MODE_PRIVATE);
+        settings.registerOnSharedPreferenceChangeListener(settingsListener);
+        LiveSignals.acquire(this);
+        LiveSignals.forwarder = (parsed, raw) -> {
+            if (parsed.error) {
+                publish("广播解析错误：" + parsed.message, raw);
+                return;
+            }
+            sendLight(parsed.light);
+        };
     }
 
     @Override
@@ -177,7 +189,8 @@ public final class BridgeService extends Service {
             String code = intent.getStringExtra(BridgeConfig.EXTRA_TEST_COLOR);
             TrafficLight.Color color = colorFromCode(code);
             TrafficLight light = new TrafficLight(
-                    color, color == TrafficLight.Color.OFF ? 0 : 9, -1);
+                    color, color == TrafficLight.Color.OFF ? 0 : 5, -1);
+            LiveSignals.show(light);
             sendLight(light);
             publish("手动测试：" + light, "");
         }
@@ -189,7 +202,11 @@ public final class BridgeService extends Service {
     public void onDestroy() {
         mainHandler.removeCallbacksAndMessages(null);
         stopScan();
-        if (receiverRegistered) unregisterReceiver(amapReceiver);
+        LiveSignals.forwarder = null;
+        LiveSignals.release(this);
+        settings.unregisterOnSharedPreferenceChangeListener(settingsListener);
+        currentStatus = null;
+        buzzerStatus = null;
         if (gatt != null && hasConnectPermission()) {
             gatt.disconnect();
             gatt.close();
@@ -269,6 +286,9 @@ public final class BridgeService extends Service {
         BluetoothGatt old = gatt;
         commandCharacteristic = null;
         cruiseCharacteristic = null;
+        buzzerCharacteristic = null;
+        buzzerPending = false;
+        buzzerStatus = null;
         writeInFlight = false;
         gatt = null;
         if (old != null) closeGatt(old);
@@ -291,12 +311,32 @@ public final class BridgeService extends Service {
         flushPending();
     }
 
+    private void queueBuzzerSetting() {
+        buzzerAttempts = 0;
+        buzzerPending = true;
+        buzzerStatus = "正在同步到设备";
+        flushPending();
+    }
+
+    private void retryBuzzerSetting() {
+        buzzerPending = buzzerAttempts < 3;
+        if (buzzerPending) mainHandler.postDelayed(this::flushPending, 250);
+        else buzzerStatus = "蜂鸣器设置同步失败，可重新切换开关";
+    }
+
     @SuppressWarnings("deprecation")
     private synchronized void flushPending() {
-        if (pendingCommand == null || writeInFlight
-                || gatt == null || commandCharacteristic == null
+        if (writeInFlight || gatt == null || commandCharacteristic == null
                 || !hasConnectPermission()) return;
 
+        if (buzzerPending) {
+            buzzerPending = false;
+            buzzerAttempts++;
+            byte enabled = (byte) (settings.getBoolean(BridgeConfig.BUZZER_ENABLED, true) ? 1 : 0);
+            if (!startWrite(buzzerCharacteristic, new byte[]{enabled})) retryBuzzerSetting();
+            if (writeInFlight || buzzerPending) return;
+        }
+        if (pendingCommand == null) return;
         TrafficLight light = pendingCommand;
         pendingCommand = null;
         BluetoothGattCharacteristic destination = light.cruise != null && cruiseCharacteristic != null
@@ -305,21 +345,24 @@ public final class BridgeService extends Service {
         byte[] value = destination == cruiseCharacteristic
                 ? light.cruise.toWire(nextSequence, light.color.wireCode, light.countdown)
                 : light.toWire(nextSequence).getBytes(StandardCharsets.US_ASCII);
-        boolean started;
-        if (Build.VERSION.SDK_INT >= 33) {
-            int result = gatt.writeCharacteristic(destination, value,
-                    BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT);
-            started = result == BluetoothGatt.GATT_SUCCESS;
-        } else {
-            destination.setWriteType(BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT);
-            destination.setValue(value);
-            started = gatt.writeCharacteristic(destination);
-        }
-        writeInFlight = started;
-        if (!started) {
+        if (!startWrite(destination, value)) {
             pendingCommand = light;
             publish("BLE 写入未启动，将在下一状态时重试", "");
         }
+    }
+
+    @SuppressWarnings("deprecation")
+    private boolean startWrite(BluetoothGattCharacteristic destination, byte[] value) {
+        if (Build.VERSION.SDK_INT >= 33) {
+            int result = gatt.writeCharacteristic(destination, value,
+                    BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT);
+            writeInFlight = result == BluetoothGatt.GATT_SUCCESS;
+        } else {
+            destination.setWriteType(BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT);
+            destination.setValue(value);
+            writeInFlight = gatt.writeCharacteristic(destination);
+        }
+        return writeInFlight;
     }
 
     private boolean hasBlePermissions() {
@@ -354,6 +397,7 @@ public final class BridgeService extends Service {
     }
 
     private void publish(String state, String raw) {
+        currentStatus = state;
         Log.i(TAG, state + (raw.isEmpty() ? "" : " " + raw));
         NotificationManager manager = getSystemService(NotificationManager.class);
         if (manager != null) manager.notify(NOTIFICATION_ID, notification(state));

@@ -35,6 +35,7 @@ public final class AmapTrafficLightParser {
                 }
                 CruiseLights cruise = new CruiseLights();
                 TrafficLight first = null;
+                TrafficLight straight = null;
                 for (int i = 0; i < array.length(); i++) {
                     JSONObject item = array.optJSONObject(i);
                     if (item == null) continue;
@@ -42,14 +43,18 @@ public final class AmapTrafficLightParser {
                             item.optInt("redLightCountDownSeconds", -1));
                     TrafficLight light = normalizeWrapper(new RawLight(
                             optInt(item, "status", "trafficLightStatus", -1), countdown));
-                    cruise.set(item.optInt("dir"), light.color.wireCode, countdown);
-                    if (first == null) first = light;
+                    int direction = item.optInt("dir");
+                    cruise.set(direction, light.color.wireCode, countdown);
+                    if (first == null && light.color != TrafficLight.Color.OFF) first = light;
+                    if (straight == null && direction == CruiseLights.STRAIGHT_INDEX + 1
+                            && light.color != TrafficLight.Color.OFF) straight = light;
                 }
                 if (first == null) {
                     return ParseResult.light(TrafficLight.off(), "无有效灯数据");
                 }
+                TrafficLight main = straight == null ? first : straight;
                 return ParseResult.light(
-                        new TrafficLight(first.color, first.countdown, first.sourceStatus, cruise),
+                        new TrafficLight(main.color, main.countdown, main.sourceStatus, cruise),
                         "lightsData(" + array.length() + ")");
             } catch (Exception e) {
                 return ParseResult.error("lightsData解析失败: " + e.getMessage());
@@ -102,7 +107,7 @@ public final class AmapTrafficLightParser {
         return new TrafficLight(color, light.countdown, light.status);
     }
 
-    private static int readInt(Intent intent, String key, int fallback) {
+    static int readInt(Intent intent, String key, int fallback) {
         Object value = intent.getExtras() == null ? null : intent.getExtras().get(key);
         if (value instanceof Number) return ((Number) value).intValue();
         if (value instanceof String) {

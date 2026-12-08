@@ -1,11 +1,11 @@
 :root {
   color-scheme: light;
-  --ink: #152d32;
-  --muted: #486062;
-  --line: #dce7e3;
-  --accent: #176650;
-  --wash: #edf6f1;
-  font-family: system-ui, "Microsoft YaHei", "PingFang SC", sans-serif;
+  --ink: #182236;
+  --muted: #45546c;
+  --line: #dce4ef;
+  --accent: #164fb5;
+  --wash: #f2f6fc;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   color: var(--ink);
   background: #fff;
   line-height: 1.7;
@@ -71,3 +71,48 @@ footer { display: flex; flex-wrap: wrap; gap: 1.25rem; padding: 1.2rem 0; }
 .sample { margin: .75rem 0; padding: .85rem 1rem; overflow-x: auto; background: #f0f6f3; border: 1px solid var(--line); border-radius: .55rem; }
 .sample code { padding: 0; background: transparent; overflow-wrap: normal; }
 .sample:focus-visible { outline: 3px solid #25816a; outline-offset: 2px; }
+
+.hero { background: #18253c; }
+.hero p { color: #d5e1f6; }
+.download { background: #fff; border-radius: 1.5rem; }
+.button { min-height: 44px; display: inline-flex; align-items: center; padding-inline: 1rem; border-radius: 999px; background: #e9f0fc; }
+.button.primary:hover { background: #103c90; }
+.button:not(.primary):hover { background: #dce8fc; }
+.protocol, .sample, code { background: var(--wash); color: var(--ink); }
+a:focus-visible, .sample:focus-visible { outline-color: #1756c6; }
+.site-bar { position: sticky; z-index: 1; top: 0; background: #fff; border-bottom: 1px solid var(--line); }
+@supports (backdrop-filter: blur(14px)) {
+  .site-bar { background: #fffffff0; backdrop-filter: blur(14px); }
+}
+.site-bar-inner { max-width: 72rem; margin: auto; padding: .35rem clamp(1rem, 4vw, 2rem); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .1rem 1rem; }
+.site-bar .brand { margin: 0; }
+.site-bar nav { display: flex; flex-wrap: wrap; border: 0; }
+.site-bar nav a { display: inline-flex; align-items: center; min-height: 44px; padding: .25rem .65rem; border-radius: .6rem; }
+.product-page { background: #f5f7fb; }
+.product-page main { max-width: 72rem; margin: auto; padding: clamp(1rem, 4vw, 2.5rem) clamp(1rem, 4vw, 2rem) 1rem; border: 0; }
+.product-page section, .product-page article { scroll-margin-top: 7rem; }
+.product-page section { padding: clamp(1.7rem, 5vw, 3rem) 0; }
+.product-hero { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: clamp(1.4rem, 5vw, 4rem); align-items: center; padding: clamp(1.5rem, 6vw, 4.5rem); border-radius: clamp(1.3rem, 4vw, 2.5rem); background: radial-gradient(ellipse at 93% 2%, #2b4470, transparent 60%), #142038; }
+.product-hero h1 { font-size: clamp(2rem, 5vw, 4rem); line-height: 1.2; letter-spacing: 0; }
+.product-hero .version { margin: 0 0 .6rem; color: #acd0ff; font-weight: 650; }
+.product-hero .actions { margin: 1.2rem 0 0; }
+.product-hero .primary { background: #c8deff; color: #132645; }
+.product-hero .primary:hover { background: #e7f0ff; }
+.product-hero .button:not(.primary) { background: #2d4163; color: #fff; }
+.product-hero .button:not(.primary):hover { background: #3b5378; }
+.hero-preview { width: min(100%, 17rem); justify-self: center; padding: clamp(1rem, 3vw, 2rem); border: 1px solid #657b9c; border-radius: 1.65rem; background: #1e2e48; text-align: center; }
+.preview-top { display: flex; justify-content: center; gap: .55rem; color: #e0eaff; }
+.preview-value { color: #8ff0bb; font-size: clamp(3.3rem, 8vw, 6rem); font-weight: 680; font-variant-numeric: tabular-nums; line-height: 1.13; }
+.preview-status { color: #bcebcf; display: flex; justify-content: center; align-items: center; gap: .5rem; }
+.preview-status i { width: .5rem; height: .5rem; border-radius: 50%; background: #8ff0bb; }
+.product-page .download { padding: clamp(1rem, 3vw, 1.5rem); }
+.product-page .download .actions { align-items: center; margin-top: auto; }
+.text-link { display: inline-flex; align-items: center; min-height: 44px; }
+.download-note { display: flex; flex-wrap: wrap; gap: .4rem 1rem; align-items: center; color: var(--muted); }
+.updates { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.release-link { margin-top: .65rem; }
+@media (max-width: 780px) {
+  .product-hero { grid-template-columns: 1fr; }
+  .hero-preview { justify-self: start; }
+  .updates { grid-template-columns: 1fr; }
+}

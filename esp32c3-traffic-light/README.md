@@ -9,6 +9,7 @@ Arduino IDE 打开同名 ino，选择实际 C3 板和端口上传。默认使用
 | 主红灯 | GPIO0 |
 | 主黄灯 | GPIO1 |
 | 主绿灯 | GPIO2 |
+| 可选无源蜂鸣器驱动信号 | GPIO3 |
 | 数码管 SDI | GPIO7 |
 | 数码管 SCLK | GPIO8 |
 | 数码管 LOAD | GPIO9 |
@@ -27,7 +28,9 @@ BLE 名称为 AMAP-TRAFFIC-LIGHT，与现有 Android 桥接使用相同服务。
 | TL1 文本写入 | 7d9b0002-9f30-4b51-9d4f-7a1b3e1a0001 |
 | 三向灯组写入 | 7d9b0003-9f30-4b51-9d4f-7a1b3e1a0001 |
 
-旧 Android 仍可发送 TL1。新版 Android 可发送 16 字节巡航帧。主灯和屏幕统一使用帧内的代表灯，避免灯色与秒数来自不同方向。可直接使用现有桥接 App 连接本项目。
+旧 Android 仍可发送 TL1。新版 Android 可发送 16 字节巡航帧。存在有效直行灯时，主灯与数码管优先使用直行灯色和秒数。缺少直行灯时使用代表灯。
+
+GPIO3 提供无源蜂鸣器 PWM。连接与断开使用不同双音，主红或主绿最后 5 秒加快提示。转发 App 可关闭提示音，设备会保存设置。
 
 TL1 文本示例为 TL1,1,R,18，依次表示协议、序号、红灯、18 秒。R、Y、G、O 分别为红、黄、绿、清除。BLE 每次写入一条完整消息，末尾可带换行。序号递增，重复、倒退忽略；重新连接 BLE 后重置序号检查。
 
@@ -57,4 +60,4 @@ TL1,4,O,0
 
 发送一条红灯消息后，应显示红灯和 18，随后本地递减。测试时仍适用 8 秒超时，因此需在超时前补发递增序号的消息，或选择 5 秒倒计时观察完整读秒。串口消息和 BLE 消息均控制实际输出，以最近一条有效消息为准。两路序号分别检查。
 
-[下载 C3 v1.2.2 合并镜像](https://github.com/chendbdb/AutoNavi_Hardware/releases/download/v1.2.2/esp32c3-three-lights-dual-digit.merged.bin)。独立烧录 App v1.0.6 与转发 App v1.2.2 已内置该镜像。
+[下载 C3 v1.3.2 合并镜像](https://0tttt.com/files/v1.3.2/esp32c3-three-lights-dual-digit.merged.bin)。独立烧录 App v1.0.7 与转发 App v1.3.2 已内置该镜像。

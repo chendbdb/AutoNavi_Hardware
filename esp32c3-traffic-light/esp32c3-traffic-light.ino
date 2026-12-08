@@ -2,6 +2,7 @@
 #include <BLEDevice.h>
 #include <BLEServer.h>
 #include <BLEUtils.h>
+#include <Preferences.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
 #include "DiagnosticConsole.h"
@@ -11,12 +12,32 @@
 constexpr uint8_t RED_PIN = 0;
 constexpr uint8_t YELLOW_PIN = 1;
 constexpr uint8_t GREEN_PIN = 2;
+constexpr uint8_t BUZZER_PIN = 3;
+constexpr int BUZZER_COUNTDOWN_SECONDS = 5;
+constexpr uint8_t BUZZER_RESOLUTION = 8;
 constexpr bool ACTIVE_HIGH = true;
 constexpr uint32_t TIMEOUT_MS = 8000;
 constexpr char DEVICE_NAME[] = "AMAP-TRAFFIC-LIGHT";
 constexpr char SERVICE_UUID[] = "7d9b0001-9f30-4b51-9d4f-7a1b3e1a0001";
 constexpr char COMMAND_UUID[] = "7d9b0002-9f30-4b51-9d4f-7a1b3e1a0001";
 constexpr char CRUISE_UUID[] = "7d9b0003-9f30-4b51-9d4f-7a1b3e1a0001";
+constexpr char BUZZER_UUID[] = "7d9b0004-9f30-4b51-9d4f-7a1b3e1a0001";
+
+struct BuzzerNote {
+  uint16_t frequencyHz;
+  uint16_t durationMs;
+};
+
+constexpr BuzzerNote CONNECT_CHIME[] = {{1319, 60}, {0, 30}, {1760, 95}, {0, 0}};
+constexpr BuzzerNote DISCONNECT_CHIME[] = {{1568, 70}, {0, 30}, {1047, 100}, {0, 0}};
+constexpr uint16_t COUNTDOWN_PITCHES[] = {1175, 1319, 1480, 1661, 1865};
+constexpr uint16_t COUNTDOWN_INTERVALS[] = {720, 600, 480, 360, 240};
+bool buzzerReady = false;
+const BuzzerNote* nextBuzzerNote = nullptr;
+uint32_t buzzerStepEndsAt = 0;
+Preferences preferences;
+bool preferencesReady = false;
+bool savedBuzzerEnabled = true;
 
 DiagnosticConsole console;
 DualDigitDisplay display;
@@ -28,6 +49,9 @@ struct SignalState {
   bool connected = false;
   bool active = false;
   bool restartAdvertising = false;
+  bool buzzerEnabled = true;
+  uint32_t linkRevision = 0;
+  uint32_t connectedAt = 0;
   uint32_t disconnectedAt = 0;
   uint32_t receivedAt = 0;
   uint32_t revision = 0;
@@ -48,6 +72,8 @@ class ServerCallbacks final : public BLEServerCallbacks {
   void onConnect(BLEServer*) override {
     xSemaphoreTake(signalMutex, portMAX_DELAY);
     state.connected = true;
+    state.connectedAt = millis();
+    state.linkRevision++;
     state.active = false;
     state.restartAdvertising = false;
     bleSequence = {};
@@ -58,10 +84,21 @@ class ServerCallbacks final : public BLEServerCallbacks {
   void onDisconnect(BLEServer*) override {
     xSemaphoreTake(signalMutex, portMAX_DELAY);
     state.connected = false;
+    state.linkRevision++;
     state.active = false;
     state.restartAdvertising = true;
     state.disconnectedAt = millis();
     state.revision++;
+    xSemaphoreGive(signalMutex);
+  }
+};
+
+class BuzzerCallbacks final : public BLECharacteristicCallbacks {
+  void onWrite(BLECharacteristic* characteristic) override {
+    const auto value = characteristic->getValue();
+    if (value.length() != 1 || (value[0] != 0 && value[0] != 1)) return;
+    xSemaphoreTake(signalMutex, portMAX_DELAY);
+    if (state.connected) state.buzzerEnabled = value[0] == 1;
     xSemaphoreGive(signalMutex);
   }
 };
@@ -126,6 +163,69 @@ void readSerialMessages() {
   }
 }
 
+void setBuzzerPitch(uint16_t frequencyHz) {
+  if (!buzzerReady) return;
+  ledcWrite(BUZZER_PIN, 0);
+  if (frequencyHz && ledcChangeFrequency(BUZZER_PIN, frequencyHz, BUZZER_RESOLUTION)) {
+    ledcWrite(BUZZER_PIN, 52);
+  }
+}
+
+void updateBuzzer(const SignalState& snapshot, char color, int seconds, uint32_t now) {
+  static uint32_t playedLinkRevision = 0;
+  static bool countdownPlaying = false;
+  static bool wasCountingDown = false;
+  static uint32_t nextPulseAt = 0;
+
+  if (snapshot.buzzerEnabled != savedBuzzerEnabled) {
+    if (preferencesReady) preferences.putBool("enabled", snapshot.buzzerEnabled);
+    savedBuzzerEnabled = snapshot.buzzerEnabled;
+  }
+  if (!buzzerReady) return;
+  if (!snapshot.buzzerEnabled) {
+    if (nextBuzzerNote || countdownPlaying) setBuzzerPitch(0);
+    nextBuzzerNote = nullptr;
+    if (!snapshot.connected || now - snapshot.connectedAt >= 400) {
+      playedLinkRevision = snapshot.linkRevision;
+    }
+    countdownPlaying = wasCountingDown = false;
+    return;
+  }
+
+  // Let the app synchronize its saved mute setting before the connection sound.
+  if (playedLinkRevision != snapshot.linkRevision &&
+      (!snapshot.connected || now - snapshot.connectedAt >= 400)) {
+    playedLinkRevision = snapshot.linkRevision;
+    nextBuzzerNote = snapshot.connected ? CONNECT_CHIME : DISCONNECT_CHIME;
+    buzzerStepEndsAt = now;
+    countdownPlaying = wasCountingDown = false;
+  }
+  if (nextBuzzerNote) {
+    if (static_cast<int32_t>(now - buzzerStepEndsAt) >= 0) {
+      const BuzzerNote note = *nextBuzzerNote++;
+      setBuzzerPitch(note.frequencyHz);
+      buzzerStepEndsAt = now + note.durationMs;
+      if (!note.durationMs) nextBuzzerNote = nullptr;
+    }
+    return;
+  }
+
+  const bool countingDown = (color == 'R' || color == 'G') &&
+      seconds > 0 && seconds <= BUZZER_COUNTDOWN_SECONDS;
+  if (countdownPlaying && (!countingDown || static_cast<int32_t>(now - buzzerStepEndsAt) >= 0)) {
+    setBuzzerPitch(0);
+    countdownPlaying = false;
+  }
+  if (countingDown && (!wasCountingDown || static_cast<int32_t>(now - nextPulseAt) >= 0)) {
+    const int step = BUZZER_COUNTDOWN_SECONDS - seconds;
+    setBuzzerPitch(COUNTDOWN_PITCHES[step]);
+    buzzerStepEndsAt = now + 45;
+    nextPulseAt = now + COUNTDOWN_INTERVALS[step];
+    countdownPlaying = true;
+  }
+  wasCountingDown = countingDown;
+}
+
 void setup() {
   console.begin();
   signalMutex = xSemaphoreCreateMutexStatic(&mutexStorage);
@@ -133,6 +233,12 @@ void setup() {
     digitalWrite(pin, ACTIVE_HIGH ? LOW : HIGH);
     pinMode(pin, OUTPUT);
   }
+  pinMode(BUZZER_PIN, OUTPUT);
+  digitalWrite(BUZZER_PIN, LOW);
+  buzzerReady = ledcAttach(BUZZER_PIN, 1319, BUZZER_RESOLUTION);
+  preferencesReady = preferences.begin("buzzer", false);
+  if (preferencesReady) savedBuzzerEnabled = preferences.getBool("enabled", true);
+  state.buzzerEnabled = savedBuzzerEnabled;
   display.begin();
   BLEDevice::init(DEVICE_NAME);
   server = BLEDevice::createServer();
@@ -144,6 +250,9 @@ void setup() {
   BLECharacteristic* cruise = service->createCharacteristic(
       CRUISE_UUID, BLECharacteristic::PROPERTY_WRITE);
   cruise->setCallbacks(new CommandCallbacks(true));
+  BLECharacteristic* buzzer = service->createCharacteristic(
+      BUZZER_UUID, BLECharacteristic::PROPERTY_WRITE);
+  buzzer->setCallbacks(new BuzzerCallbacks());
   service->start();
   BLEAdvertising* advertising = BLEDevice::getAdvertising();
   advertising->addServiceUUID(SERVICE_UUID);
@@ -151,7 +260,7 @@ void setup() {
   advertising->setMinPreferred(0x06);
   advertising->setMaxPreferred(0x12);
   advertising->start();
-  console.println("BLE ready: AMAP-TRAFFIC-LIGHT; LEDs R=0 Y=1 G=2; SDI=7 SCLK=8 LOAD=9");
+  console.println("BLE ready: AMAP-TRAFFIC-LIGHT; LEDs R=0 Y=1 G=2; SDI=7 SCLK=8 LOAD=9; BUZZER=3");
   console.println("Serial test at 115200 baud: TL1,1,R,18 followed by newline.");
 }
 
@@ -181,6 +290,7 @@ void loop() {
     constexpr char idle[] = {'R', 'Y', 'G'};
     color = idle[(now / 500) % 3];
   }
+  updateBuzzer(snapshot, color, seconds, now);
   writeLights(color, visible);
   display.show(seconds);
 

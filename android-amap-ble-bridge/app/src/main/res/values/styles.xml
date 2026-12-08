@@ -1,11 +1,38 @@
 <resources>
     <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:fontFamily">sans</item>
-        <item name="android:colorAccent">#0B7A4B</item>
-        <item name="android:navigationBarColor">#F3F6F4</item>
-        <item name="android:statusBarColor">#075D3C</item>
+        <item name="android:colorAccent">#1756C6</item>
+        <item name="android:navigationBarColor">#F2F5FA</item>
+        <item name="android:statusBarColor">#F2F5FA</item>
         <item name="android:windowActionModeOverlay">true</item>
         <item name="android:windowNoTitle">true</item>
+    </style>
+
+    <style name="BridgeCard">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:padding">16dp</item>
+        <item name="android:background">@drawable/bridge_card</item>
+    </style>
+
+    <style name="BridgeSection">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">#17243A</item>
+        <item name="android:textSize">19sp</item>
+    </style>
+
+    <style name="BridgeButton" parent="FlatButton">
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:paddingStart">5dp</item>
+        <item name="android:paddingEnd">5dp</item>
+        <item name="android:paddingTop">8dp</item>
+        <item name="android:paddingBottom">8dp</item>
+        <item name="android:background">@drawable/bridge_button</item>
+        <item name="android:textColor">#174A9A</item>
     </style>
 
     <style name="FlatCard">

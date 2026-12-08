@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="C3 v1.2.2 使用原有三只 LED 和一块五针两位 74HC595 数码管。">
+  <meta name="description" content="ESP32-C3 三只 LED、两位 74HC595 数码管和 GPIO3 无源蜂鸣器接线。">
   <title>ESP32-C3 接线图 · 高德蓝牙红绿灯</title>
-  <link rel="stylesheet" href="./docs.css">
+  <link rel="stylesheet" href="./docs.css?v=1.3.2">
 </head>
 <body>
   <div class="layout">
@@ -21,7 +21,7 @@
     <main id="top">
       <header class="hero">
         <h1>ESP32-C3 接线图</h1>
-        <p>C3 v1.2.2 使用原有三只 LED 和一块五针两位 74HC595 数码管。</p>
+        <p>三只主灯、两位 74HC595 数码管和可选 GPIO3 无源蜂鸣器。</p>
       </header>
       <section id="original">
         <h2>三灯与两位数码管</h2>
@@ -40,6 +40,7 @@ GPIO9 ────────────────────────�
 <tr><th scope="row">GPIO0</th><td>红灯阳极，串 330 Ω</td></tr>
 <tr><th scope="row">GPIO1</th><td>黄灯阳极，串 330 Ω</td></tr>
 <tr><th scope="row">GPIO2</th><td>绿灯阳极，串 330 Ω</td></tr>
+<tr><th scope="row">GPIO3</th><td>可选无源蜂鸣器驱动输入</td></tr>
 <tr><th scope="row">GPIO7</th><td>数码管 SDI</td></tr>
 <tr><th scope="row">GPIO8</th><td>数码管 SCLK</td></tr>
 <tr><th scope="row">GPIO9</th><td>数码管 LOAD</td></tr>
@@ -49,11 +50,15 @@ GPIO9 ────────────────────────�
         <p>LED 阳极接电阻，阴极接地。用标有 SDI 的输入端。若使用独立 5 V 电源，电源负极须与 C3 共地。实测模块 VCC 用 5 V。换用其他 5 V 模块时，请确认其 SDI、SCLK、LOAD 兼容 C3 的 3.3 V 逻辑，必要时使用电平转换。</p>
         <p>GPIO2、GPIO8 和 GPIO9 是启动配置脚。外接电路影响上电或进入下载模式时，先断开相关信号，再复位或进入下载模式。</p>
       </section>
+      <section id="buzzer">
+        <h2>无源蜂鸣器</h2>
+        <p>GPIO3 输出 PWM。两脚电磁式蜂鸣器使用三极管或 MOSFET 驱动，并在线圈两端反向并联续流二极管。按器件额定电压供电，与 C3 共地。压电式蜂鸣器按器件规格选择驱动电路。</p>
+      </section>
       <section id="display">
         <h2>显示规则</h2>
         <ul>
           <li>等待蓝牙时，红、黄、绿每 0.5 秒轮流亮。连接后收到灯态前，三灯和数码管熄灭。</li>
-          <li>收到灯态后，三灯和数码管使用同一组代表灯。秒数本地递减，新广播到达时校正。</li>
+          <li>巡航收到有效直行灯时，三灯和数码管同步使用直行灯态。直行缺失时使用报文代表灯。秒数本地递减，新广播到达时校正。</li>
           <li>显示 00–99 秒。超过 99 秒或未收到有效秒数时显示 <code>--</code>。本地倒计时到零后显示 <code>00</code>，等下一条灯态。</li>
           <li>连续 8 秒无有效消息、蓝牙断开，或收到清除指令时，清除旧灯态并熄屏。蓝牙断开后恢复三灯循环。</li>
         </ul>
