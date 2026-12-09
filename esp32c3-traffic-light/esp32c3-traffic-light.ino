@@ -3,6 +3,8 @@
 #include <BLEServer.h>
 #include <BLEUtils.h>
 #include <Preferences.h>
+#include <limits.h>
+#include <driver/gpio.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
 #include "DiagnosticConsole.h"
@@ -15,13 +17,18 @@ constexpr uint8_t GREEN_PIN = 2;
 constexpr uint8_t BUZZER_PIN = 3;
 constexpr int BUZZER_COUNTDOWN_SECONDS = 5;
 constexpr uint8_t BUZZER_RESOLUTION = 8;
-constexpr bool ACTIVE_HIGH = true;
+constexpr uint8_t BUZZER_ENABLED = 1 << 0;
+constexpr uint8_t TEN_SECOND_BEEP = 1 << 1;
+constexpr uint8_t MIRROR_DISPLAY = 1 << 2;
+constexpr uint8_t COMMON_ANODE = 1 << 3;
+constexpr uint8_t VALID_OPTIONS = BUZZER_ENABLED | TEN_SECOND_BEEP | MIRROR_DISPLAY | COMMON_ANODE;
 constexpr uint32_t TIMEOUT_MS = 8000;
 constexpr char DEVICE_NAME[] = "AMAP-TRAFFIC-LIGHT";
 constexpr char SERVICE_UUID[] = "7d9b0001-9f30-4b51-9d4f-7a1b3e1a0001";
 constexpr char COMMAND_UUID[] = "7d9b0002-9f30-4b51-9d4f-7a1b3e1a0001";
 constexpr char CRUISE_UUID[] = "7d9b0003-9f30-4b51-9d4f-7a1b3e1a0001";
 constexpr char BUZZER_UUID[] = "7d9b0004-9f30-4b51-9d4f-7a1b3e1a0001";
+constexpr char OPTIONS_UUID[] = "7d9b0005-9f30-4b51-9d4f-7a1b3e1a0001";
 
 struct BuzzerNote {
   uint16_t frequencyHz;
@@ -37,7 +44,7 @@ const BuzzerNote* nextBuzzerNote = nullptr;
 uint32_t buzzerStepEndsAt = 0;
 Preferences preferences;
 bool preferencesReady = false;
-bool savedBuzzerEnabled = true;
+uint8_t savedOptions = BUZZER_ENABLED;
 
 DiagnosticConsole console;
 DualDigitDisplay display;
@@ -49,7 +56,7 @@ struct SignalState {
   bool connected = false;
   bool active = false;
   bool restartAdvertising = false;
-  bool buzzerEnabled = true;
+  uint8_t options = BUZZER_ENABLED;
   uint32_t linkRevision = 0;
   uint32_t connectedAt = 0;
   uint32_t disconnectedAt = 0;
@@ -98,7 +105,19 @@ class BuzzerCallbacks final : public BLECharacteristicCallbacks {
     const auto value = characteristic->getValue();
     if (value.length() != 1 || (value[0] != 0 && value[0] != 1)) return;
     xSemaphoreTake(signalMutex, portMAX_DELAY);
-    if (state.connected) state.buzzerEnabled = value[0] == 1;
+    if (state.connected) state.options = (state.options & ~BUZZER_ENABLED) | value[0];
+    xSemaphoreGive(signalMutex);
+  }
+};
+
+class OptionsCallbacks final : public BLECharacteristicCallbacks {
+  void onWrite(BLECharacteristic* characteristic) override {
+    const auto value = characteristic->getValue();
+    if (value.length() != 1) return;
+    const uint8_t options = static_cast<uint8_t>(value[0]);
+    if (options & ~VALID_OPTIONS) return;
+    xSemaphoreTake(signalMutex, portMAX_DELAY);
+    if (state.connected) state.options = options;
     xSemaphoreGive(signalMutex);
   }
 };
@@ -127,10 +146,10 @@ class CommandCallbacks final : public BLECharacteristicCallbacks {
   bool binary;
 };
 
-void writeLights(char color, bool visible) {
-  digitalWrite(RED_PIN, (color == 'R' && visible) == ACTIVE_HIGH ? HIGH : LOW);
-  digitalWrite(YELLOW_PIN, (color == 'Y' && visible) == ACTIVE_HIGH ? HIGH : LOW);
-  digitalWrite(GREEN_PIN, (color == 'G' && visible) == ACTIVE_HIGH ? HIGH : LOW);
+void writeLights(char color, bool visible, bool activeHigh) {
+  digitalWrite(RED_PIN, (color == 'R' && visible) == activeHigh ? HIGH : LOW);
+  digitalWrite(YELLOW_PIN, (color == 'Y' && visible) == activeHigh ? HIGH : LOW);
+  digitalWrite(GREEN_PIN, (color == 'G' && visible) == activeHigh ? HIGH : LOW);
 }
 
 void readSerialMessages() {
@@ -176,13 +195,16 @@ void updateBuzzer(const SignalState& snapshot, char color, int seconds, uint32_t
   static bool countdownPlaying = false;
   static bool wasCountingDown = false;
   static uint32_t nextPulseAt = 0;
+  static char previousColor = 'O';
+  static int previousSeconds = -1;
+  static int lastReminderSeconds = INT_MAX;
 
-  if (snapshot.buzzerEnabled != savedBuzzerEnabled) {
-    if (preferencesReady) preferences.putBool("enabled", snapshot.buzzerEnabled);
-    savedBuzzerEnabled = snapshot.buzzerEnabled;
-  }
+  if (color != previousColor || seconds <= 0 || seconds > previousSeconds + 2)
+    lastReminderSeconds = INT_MAX;
+  previousColor = color;
+  previousSeconds = seconds;
   if (!buzzerReady) return;
-  if (!snapshot.buzzerEnabled) {
+  if (!(snapshot.options & BUZZER_ENABLED)) {
     if (nextBuzzerNote || countdownPlaying) setBuzzerPitch(0);
     nextBuzzerNote = nullptr;
     if (!snapshot.connected || now - snapshot.connectedAt >= 400) {
@@ -212,7 +234,9 @@ void updateBuzzer(const SignalState& snapshot, char color, int seconds, uint32_t
 
   const bool countingDown = (color == 'R' || color == 'G') &&
       seconds > 0 && seconds <= BUZZER_COUNTDOWN_SECONDS;
-  if (countdownPlaying && (!countingDown || static_cast<int32_t>(now - buzzerStepEndsAt) >= 0)) {
+  const bool hasReminder = (snapshot.options & TEN_SECOND_BEEP) && seconds >= 10 && color != 'O';
+  if (countdownPlaying && ((countingDown != wasCountingDown) ||
+      (!countingDown && !hasReminder) || static_cast<int32_t>(now - buzzerStepEndsAt) >= 0)) {
     setBuzzerPitch(0);
     countdownPlaying = false;
   }
@@ -223,22 +247,31 @@ void updateBuzzer(const SignalState& snapshot, char color, int seconds, uint32_t
     nextPulseAt = now + COUNTDOWN_INTERVALS[step];
     countdownPlaying = true;
   }
+  if (hasReminder && seconds % 10 == 0 && seconds < lastReminderSeconds) {
+    lastReminderSeconds = seconds;
+    setBuzzerPitch(1568);
+    buzzerStepEndsAt = now + 65;
+    countdownPlaying = true;
+  }
   wasCountingDown = countingDown;
 }
 
 void setup() {
   console.begin();
   signalMutex = xSemaphoreCreateMutexStatic(&mutexStorage);
+  preferencesReady = preferences.begin("buzzer", false);
+  if (preferencesReady) {
+    const uint8_t fallback = preferences.getBool("enabled", true) ? BUZZER_ENABLED : 0;
+    savedOptions = preferences.getUChar("options", fallback) & VALID_OPTIONS;
+  }
+  state.options = savedOptions;
   for (uint8_t pin : {RED_PIN, YELLOW_PIN, GREEN_PIN}) {
-    digitalWrite(pin, ACTIVE_HIGH ? LOW : HIGH);
+    gpio_set_level(static_cast<gpio_num_t>(pin), (savedOptions & COMMON_ANODE) != 0);
     pinMode(pin, OUTPUT);
   }
   pinMode(BUZZER_PIN, OUTPUT);
   digitalWrite(BUZZER_PIN, LOW);
   buzzerReady = ledcAttach(BUZZER_PIN, 1319, BUZZER_RESOLUTION);
-  preferencesReady = preferences.begin("buzzer", false);
-  if (preferencesReady) savedBuzzerEnabled = preferences.getBool("enabled", true);
-  state.buzzerEnabled = savedBuzzerEnabled;
   display.begin();
   BLEDevice::init(DEVICE_NAME);
   server = BLEDevice::createServer();
@@ -253,6 +286,9 @@ void setup() {
   BLECharacteristic* buzzer = service->createCharacteristic(
       BUZZER_UUID, BLECharacteristic::PROPERTY_WRITE);
   buzzer->setCallbacks(new BuzzerCallbacks());
+  BLECharacteristic* options = service->createCharacteristic(
+      OPTIONS_UUID, BLECharacteristic::PROPERTY_WRITE);
+  options->setCallbacks(new OptionsCallbacks());
   service->start();
   BLEAdvertising* advertising = BLEDevice::getAdvertising();
   advertising->addServiceUUID(SERVICE_UUID);
@@ -290,9 +326,13 @@ void loop() {
     constexpr char idle[] = {'R', 'Y', 'G'};
     color = idle[(now / 500) % 3];
   }
+  if (snapshot.options != savedOptions) {
+    if (preferencesReady) preferences.putUChar("options", snapshot.options);
+    savedOptions = snapshot.options;
+  }
   updateBuzzer(snapshot, color, seconds, now);
-  writeLights(color, visible);
-  display.show(seconds);
+  writeLights(color, visible, !(snapshot.options & COMMON_ANODE));
+  display.show(seconds, snapshot.options & MIRROR_DISPLAY);
 
   static uint32_t loggedRevision = UINT32_MAX;
   static uint32_t lastLogAt = 0;

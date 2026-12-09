@@ -5,6 +5,7 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
@@ -30,7 +31,7 @@ public final class MainActivity extends Activity {
 
     private TextView status;
     private TextView raw;
-    private TextView buzzerStatus;
+    private TextView deviceSettingsStatus;
     private SignalPanel panel;
     private Button overlay;
     private int idleStatus = R.string.status_idle;
@@ -40,8 +41,8 @@ public final class MainActivity extends Activity {
             panel.render();
             updateText(status, BridgeService.currentStatus == null
                     ? getString(idleStatus) : BridgeService.currentStatus);
-            updateText(buzzerStatus, BridgeService.buzzerStatus == null
-                    ? "连接设备后同步设置" : BridgeService.buzzerStatus);
+            updateText(deviceSettingsStatus, BridgeService.deviceSettingsStatus == null
+                    ? "连接设备后同步设置" : BridgeService.deviceSettingsStatus);
             updateText(overlay, OverlayService.isRunning() ? "关闭悬浮窗" : "开启悬浮窗");
             if (raw.getVisibility() == View.VISIBLE) {
                 updateText(raw, LiveSignals.raw.isEmpty() ? getString(R.string.raw_waiting) : LiveSignals.raw);
@@ -58,14 +59,22 @@ public final class MainActivity extends Activity {
 
         status = findViewById(R.id.text_status);
         raw = findViewById(R.id.text_raw);
-        buzzerStatus = findViewById(R.id.text_buzzer_status);
+        deviceSettingsStatus = findViewById(R.id.text_buzzer_status);
         panel = new SignalPanel(this, SignalPanel.Size.PREVIEW);
         ((FrameLayout) findViewById(R.id.signal_preview)).addView(panel);
-        Switch buzzer = findViewById(R.id.switch_buzzer);
-        android.content.SharedPreferences settings = getSharedPreferences(BridgeConfig.SETTINGS, Context.MODE_PRIVATE);
-        buzzer.setChecked(settings.getBoolean(BridgeConfig.BUZZER_ENABLED, true));
-        buzzer.setOnCheckedChangeListener((button, checked) ->
-                settings.edit().putBoolean(BridgeConfig.BUZZER_ENABLED, checked).apply());
+        SharedPreferences settings = getSharedPreferences(BridgeConfig.SETTINGS, Context.MODE_PRIVATE);
+        bindSwitch(settings, R.id.switch_buzzer, BridgeConfig.BUZZER_ENABLED, true);
+        bindSwitch(settings, R.id.switch_ten_second_beep, BridgeConfig.TEN_SECOND_BEEP, false);
+        bindSwitch(settings, R.id.switch_mirror_display, BridgeConfig.MIRROR_DISPLAY, false);
+        bindSwitch(settings, R.id.switch_auto_start, BridgeConfig.AUTO_START, false);
+        android.widget.RadioGroup wiring = findViewById(R.id.led_wiring);
+        wiring.check(settings.getBoolean(BridgeConfig.COMMON_ANODE, false)
+                ? R.id.wiring_3v3 : R.id.wiring_gnd);
+        wiring.setOnCheckedChangeListener((group, id) -> {
+            if (id == R.id.wiring_3v3 || id == R.id.wiring_gnd) {
+                settings.edit().putBoolean(BridgeConfig.COMMON_ANODE, id == R.id.wiring_3v3).apply();
+            }
+        });
         overlay = findViewById(R.id.button_overlay);
         overlay.setOnClickListener(view -> toggleOverlay());
         findViewById(R.id.button_fullscreen).setOnClickListener(view ->
@@ -197,5 +206,12 @@ public final class MainActivity extends Activity {
 
     private static void updateText(TextView view, String value) {
         if (!TextUtils.equals(view.getText(), value)) view.setText(value);
+    }
+
+    private void bindSwitch(SharedPreferences settings, int id, String key, boolean fallback) {
+        Switch control = findViewById(id);
+        control.setChecked(settings.getBoolean(key, fallback));
+        control.setOnCheckedChangeListener((button, checked) ->
+                settings.edit().putBoolean(key, checked).apply());
     }
 }

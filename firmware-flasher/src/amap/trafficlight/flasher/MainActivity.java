@@ -50,7 +50,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public final class MainActivity extends Activity {
-    private static final String BUILT_IN_C3_NAME = "内置 C3 v1.3.2 · 巡航直行优先";
+    private static final String BUILT_IN_C3_NAME = "内置 C3 v1.4.0 · 设备设置";
     private static final String USB_PERMISSION = "amap.trafficlight.flasher.USB_PERMISSION";
     private static final int PICK_FIRMWARE = 1;
     private static final int BACKGROUND = 0xfff1f5f3;

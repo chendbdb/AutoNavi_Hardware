@@ -20,9 +20,10 @@ class DualDigitDisplay {
   }
 
   // -2 blanks both digits; -1 and values over 99 show two dashes.
-  void show(int seconds) {
-    if (seconds == lastValue) return;
+  void show(int seconds, bool mirrored = false) {
+    if (seconds == lastValue && mirrored == lastMirrored) return;
     lastValue = seconds;
+    lastMirrored = mirrored;
     uint8_t left = 0;
     uint8_t right = 0;
     if (seconds >= 0 && seconds <= 99) {
@@ -32,6 +33,11 @@ class DualDigitDisplay {
       right = digits[seconds % 10];
     } else if (seconds != -2) {
       left = right = 0x40;
+    }
+    if (mirrored) {
+      const uint8_t originalLeft = left;
+      left = mirrorSegments(right);
+      right = mirrorSegments(originalLeft);
     }
     digitalWrite(LOAD, LOW);
     delayMicroseconds(5);
@@ -44,6 +50,13 @@ class DualDigitDisplay {
 
  private:
   int lastValue = -3;
+  bool lastMirrored = false;
+
+  static uint8_t mirrorSegments(uint8_t segments) {
+    // Keep a, d and g; swap b with f and c with e.
+    return (segments & 0x49) | ((segments & 0x02) << 4) |
+        ((segments & 0x20) >> 4) | ((segments & 0x04) << 2) | ((segments & 0x10) >> 2);
+  }
 
   static void sendByte(uint8_t value) {
     for (int bit = 7; bit >= 0; bit--) {

@@ -1,6 +1,7 @@
 package com.example.amapblebridge;
 
 import java.util.UUID;
+import android.content.SharedPreferences;
 
 public final class BridgeConfig {
     private BridgeConfig() {}
@@ -20,6 +21,21 @@ public final class BridgeConfig {
             UUID.fromString("7d9b0004-9f30-4b51-9d4f-7a1b3e1a0001");
     public static final String SETTINGS = "bridge_settings";
     public static final String BUZZER_ENABLED = "buzzer_enabled";
+    static final UUID OPTIONS_UUID = UUID.fromString("7d9b0005-9f30-4b51-9d4f-7a1b3e1a0001");
+    static final String TEN_SECOND_BEEP = "ten_second_beep";
+    static final String MIRROR_DISPLAY = "mirror_display";
+    static final String COMMON_ANODE = "common_anode";
+    static final String AUTO_START = "auto_start";
+
+    static byte deviceOptions(SharedPreferences settings, boolean supportsOptions) {
+        int flags = settings.getBoolean(BUZZER_ENABLED, true) ? 1 : 0;
+        if (supportsOptions) {
+            if (settings.getBoolean(TEN_SECOND_BEEP, false)) flags |= 1 << 1;
+            if (settings.getBoolean(MIRROR_DISPLAY, false)) flags |= 1 << 2;
+            if (settings.getBoolean(COMMON_ANODE, false)) flags |= 1 << 3;
+        }
+        return (byte) flags;
+    }
 
     public static final String ACTION_STATE = "com.example.amapblebridge.STATE";
     public static final String EXTRA_STATE = "state";

@@ -54,18 +54,22 @@ public final class BridgeService extends Service {
     private BluetoothGatt gatt;
     private BluetoothGattCharacteristic commandCharacteristic;
     private BluetoothGattCharacteristic cruiseCharacteristic;
-    private BluetoothGattCharacteristic buzzerCharacteristic;
+    private BluetoothGattCharacteristic settingsCharacteristic;
+    private boolean supportsOptions;
     private SharedPreferences settings;
-    private boolean buzzerPending;
-    private int buzzerAttempts;
+    private boolean settingsPending;
+    private int settingsAttempts;
     private TrafficLight pendingCommand;
     private boolean writeInFlight;
     private boolean scanning;
     static String currentStatus;
-    static String buzzerStatus;
+    static String deviceSettingsStatus;
     private final SharedPreferences.OnSharedPreferenceChangeListener settingsListener = (prefs, key) -> {
-        if (BridgeConfig.BUZZER_ENABLED.equals(key) && buzzerCharacteristic != null) {
-            queueBuzzerSetting();
+        boolean deviceSetting = BridgeConfig.BUZZER_ENABLED.equals(key) ||
+                (supportsOptions && (BridgeConfig.TEN_SECOND_BEEP.equals(key)
+                        || BridgeConfig.MIRROR_DISPLAY.equals(key) || BridgeConfig.COMMON_ANODE.equals(key)));
+        if (deviceSetting && settingsCharacteristic != null) {
+            queueDeviceSettings();
         }
     };
 
@@ -99,9 +103,10 @@ public final class BridgeService extends Service {
                 publish("BLE 已断开，正在重连…", "");
                 commandCharacteristic = null;
                 cruiseCharacteristic = null;
-                buzzerCharacteristic = null;
-                buzzerPending = false;
-                buzzerStatus = null;
+                settingsCharacteristic = null;
+                supportsOptions = false;
+                settingsPending = false;
+                deviceSettingsStatus = null;
                 writeInFlight = false;
                 pendingCommand = null;
                 closeGatt(bluetoothGatt);
@@ -123,16 +128,19 @@ public final class BridgeService extends Service {
                     ? null : service.getCharacteristic(BridgeConfig.COMMAND_UUID);
             cruiseCharacteristic = service == null ? null
                     : service.getCharacteristic(UUID.fromString(CruiseLights.CHARACTERISTIC_UUID));
-            buzzerCharacteristic = service == null ? null
-                    : service.getCharacteristic(BridgeConfig.BUZZER_UUID);
+            settingsCharacteristic = service == null ? null : service.getCharacteristic(BridgeConfig.OPTIONS_UUID);
+            supportsOptions = settingsCharacteristic != null;
+            if (!supportsOptions && service != null) {
+                settingsCharacteristic = service.getCharacteristic(BridgeConfig.BUZZER_UUID);
+            }
             if (commandCharacteristic == null) {
                 publish("设备缺少约定的 BLE 服务，请确认烧录的是本项目固件", "");
                 reconnectLater();
                 return;
             }
-            buzzerStatus = buzzerCharacteristic == null ? "设备固件暂不支持 App 控制蜂鸣器" : "正在同步到设备";
+            deviceSettingsStatus = settingsCharacteristic == null ? "当前固件不支持同步设置，请更新 C3 固件" : "正在同步到设备";
             publish("已连接 " + BridgeConfig.DEVICE_NAME, "");
-            if (buzzerCharacteristic != null) queueBuzzerSetting();
+            if (settingsCharacteristic != null) queueDeviceSettings();
             else flushPending();
         }
 
@@ -142,17 +150,18 @@ public final class BridgeService extends Service {
                                           int status) {
             if (bluetoothGatt != gatt) return;
             writeInFlight = false;
-            if (characteristic == buzzerCharacteristic) {
+            boolean settingWrite = settingsCharacteristic != null
+                    && settingsCharacteristic.getUuid().equals(characteristic.getUuid());
+            if (settingWrite) {
                 if (status != BluetoothGatt.GATT_SUCCESS) {
-                    retryBuzzerSetting();
-                } else if (!buzzerPending) {
-                    buzzerStatus = settings.getBoolean(BridgeConfig.BUZZER_ENABLED, true)
-                            ? "设备提示音已开启" : "设备已静音";
+                    retryDeviceSettings();
+                } else if (!settingsPending) {
+                    deviceSettingsStatus = supportsOptions ? "设备设置已同步" : "旧固件仅同步蜂鸣器总开关，请更新 C3 固件";
                 }
             }
             if (status != BluetoothGatt.GATT_SUCCESS) {
                 publish("BLE 写入失败：" + status, "");
-                if (characteristic == buzzerCharacteristic && buzzerPending) return;
+                if (settingWrite && settingsPending) return;
             }
             flushPending();
         }
@@ -206,7 +215,7 @@ public final class BridgeService extends Service {
         LiveSignals.release(this);
         settings.unregisterOnSharedPreferenceChangeListener(settingsListener);
         currentStatus = null;
-        buzzerStatus = null;
+        deviceSettingsStatus = null;
         if (gatt != null && hasConnectPermission()) {
             gatt.disconnect();
             gatt.close();
@@ -231,6 +240,7 @@ public final class BridgeService extends Service {
         }
         if (!adapter.isEnabled()) {
             publish("蓝牙未开启", "");
+            scheduleScan();
             return;
         }
         if (gatt == null && !scanning) startScan();
@@ -286,9 +296,10 @@ public final class BridgeService extends Service {
         BluetoothGatt old = gatt;
         commandCharacteristic = null;
         cruiseCharacteristic = null;
-        buzzerCharacteristic = null;
-        buzzerPending = false;
-        buzzerStatus = null;
+        settingsCharacteristic = null;
+        supportsOptions = false;
+        settingsPending = false;
+        deviceSettingsStatus = null;
         writeInFlight = false;
         gatt = null;
         if (old != null) closeGatt(old);
@@ -311,17 +322,17 @@ public final class BridgeService extends Service {
         flushPending();
     }
 
-    private void queueBuzzerSetting() {
-        buzzerAttempts = 0;
-        buzzerPending = true;
-        buzzerStatus = "正在同步到设备";
+    private void queueDeviceSettings() {
+        settingsAttempts = 0;
+        settingsPending = true;
+        deviceSettingsStatus = "正在同步到设备";
         flushPending();
     }
 
-    private void retryBuzzerSetting() {
-        buzzerPending = buzzerAttempts < 3;
-        if (buzzerPending) mainHandler.postDelayed(this::flushPending, 250);
-        else buzzerStatus = "蜂鸣器设置同步失败，可重新切换开关";
+    private void retryDeviceSettings() {
+        settingsPending = settingsAttempts < 3;
+        if (settingsPending) mainHandler.postDelayed(this::flushPending, 250);
+        else deviceSettingsStatus = "设备设置同步失败，可重新切换设置";
     }
 
     @SuppressWarnings("deprecation")
@@ -329,12 +340,12 @@ public final class BridgeService extends Service {
         if (writeInFlight || gatt == null || commandCharacteristic == null
                 || !hasConnectPermission()) return;
 
-        if (buzzerPending) {
-            buzzerPending = false;
-            buzzerAttempts++;
-            byte enabled = (byte) (settings.getBoolean(BridgeConfig.BUZZER_ENABLED, true) ? 1 : 0);
-            if (!startWrite(buzzerCharacteristic, new byte[]{enabled})) retryBuzzerSetting();
-            if (writeInFlight || buzzerPending) return;
+        if (settingsPending) {
+            settingsPending = false;
+            settingsAttempts++;
+            byte flags = BridgeConfig.deviceOptions(settings, supportsOptions);
+            if (!startWrite(settingsCharacteristic, new byte[]{flags})) retryDeviceSettings();
+            if (writeInFlight || settingsPending) return;
         }
         if (pendingCommand == null) return;
         TrafficLight light = pendingCommand;

@@ -107,6 +107,55 @@
                 android:layout_height="wrap_content"
                 android:textColor="#455670"
                 android:textSize="13sp" />
+
+            <Switch
+                android:id="@+id/switch_ten_second_beep"
+                style="@style/BridgeSettingSwitch"
+                android:text="整 10 秒提示音" />
+            <TextView style="@style/BridgeSettingHint"
+                android:text="在 30、20、10 秒等整十秒短鸣一次，受蜂鸣器总开关控制。" />
+
+            <Switch
+                android:id="@+id/switch_mirror_display"
+                style="@style/BridgeSettingSwitch"
+                android:text="数码管水平镜像" />
+            <TextView style="@style/BridgeSettingHint"
+                android:text="用于挡风玻璃反射观看。" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="主红黄绿 LED 公共端"
+                android:textColor="#17243A"
+                android:textSize="16sp" />
+            <RadioGroup
+                android:id="@+id/led_wiring"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+                <RadioButton
+                    android:id="@+id/wiring_gnd"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="44dp"
+                    android:text="接 GND（共阴，现有接法）" />
+                <RadioButton
+                    android:id="@+id/wiring_3v3"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="44dp"
+                    android:text="接 3.3 V（共阳）" />
+            </RadioGroup>
+            <TextView style="@style/BridgeSettingHint"
+                android:text="按实际接线选择。每路 LED 串限流电阻。" />
+
+            <Switch
+                android:id="@+id/switch_auto_start"
+                style="@style/BridgeSettingSwitch"
+                android:text="开机自动启动桥接" />
+            <TextView style="@style/BridgeSettingHint"
+                android:text="系统启动后在后台连接 C3，需先授予蓝牙权限。" />
         </LinearLayout>
 
         <LinearLayout
