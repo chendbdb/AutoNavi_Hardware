@@ -53,14 +53,18 @@ GPIO9 ────────────────────────�
         <p>GPIO2、GPIO8 和 GPIO9 是启动配置脚。外接电路影响上电或进入下载模式时，先断开相关信号，再复位或进入下载模式。</p>
       </section>
       <section id="direct">
-        <h2>五线直驱数码管</h2>
-        <pre class="sample" tabindex="0"><code>数码管线号   ESP32-C3
-5            GPIO5
-6            GPIO6
-7            GPIO7
-8            GPIO8
-9            GPIO9</code></pre>
-        <p>使用本项目对应段码的五线直驱模块，按模块电路配置限流。两种数码管共用 GPIO7–9，接线时只接其中一种。</p>
+        <h2>188 五线直驱数码管</h2>
+        <p>裸数码管需要限流。没有内置限流电阻时，GPIO5–9 的每根线各串 <strong>1 只 220 Ω</strong> 电阻，共 <strong>5 只</strong>。选 1/8 W 或 1/4 W，电阻无方向。</p>
+        <pre class="sample" tabindex="0"><code>ESP32-C3         188 数码管线号
+GPIO5 ── 220 Ω ── 5
+GPIO6 ── 220 Ω ── 6
+GPIO7 ── 220 Ω ── 7
+GPIO8 ── 220 Ω ── 8
+GPIO9 ── 220 Ω ── 9</code></pre>
+        <p>固件每次用一个高电平 GPIO 和一个低电平 GPIO 点亮一段，其余三根为高阻。电流经过两只电阻，合计 440 Ω。以红色段正向压降 1.8–2.2 V 举例，按 <code>I ≈ (3.3 V − Vf) ÷ 440 Ω</code> 估算，每段导通时约 2.5–3.4 mA。实际电流取决于段压降和 GPIO 输出电平；这是起始阻值和估算值。</p>
+        <p>手头只有 330 Ω 时，五根线可统一用 330 Ω，显示会偏暗。若模块已明确自带限流，按其规格接线。五根直驱线仅接图中的 GPIO，勿接 5 V 或 GND。App 亮度调整改变点亮时间，硬件串联电阻仍用于限制每次导通时的电流。</p>
+        <p>两种数码管共用 GPIO7–9，接线时只接其中一种。若外接模块影响启动，先断开显示模块再复位。</p>
+        <p>参考 <a href="https://www.microchip.com/en-us/about/media-center/blog/2023/using-pin-multiplexing-to-reduce-pin-usage-on-8-bit-mcus">Microchip 三态 GPIO 扫描说明</a> 和 <a href="https://documentation.espressif.com/ESP32-C3_Datasheet_en.pdf">ESP32-C3 数据手册</a>。</p>
         <p>固件默认使用 74HC595。第一次配置直驱时，可先拔下显示模块，在转发 App 的「设备 → 数码管类型」选「五线直驱」，等设置同步后断电接屏。</p>
       </section>
       <section id="buzzer">

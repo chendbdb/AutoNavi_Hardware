@@ -21,6 +21,6 @@
 
 ## ESP32-C3 固件
 
-主红、黄、绿灯分别接 GPIO0、GPIO1、GPIO2。两位 74HC595 模块的 SDI、SCLK、LOAD 分别接 GPIO7、GPIO8、GPIO9。五线直驱模块接 GPIO5–9。可在转发 App 中选择数码管类型，并调节亮度与蜂鸣器音量。独立烧录工具可开启开机自动启动。
+主红、黄、绿灯分别接 GPIO0、GPIO1、GPIO2。两位 74HC595 模块的 SDI、SCLK、LOAD 分别接 GPIO7、GPIO8、GPIO9。未内置限流的 188 五线直驱数码管接 GPIO5–9，每根线各串 220 Ω。可在转发 App 中选择数码管类型，并调节亮度与蜂鸣器音量。独立烧录工具可开启开机自动启动。
 
 [在线文档](https://0tttt.com/) · [高德广播报文和示例](https://0tttt.com/broadcast.html) · [GitHub Releases](https://github.com/chendbdb/AutoNavi_Hardware/releases)
