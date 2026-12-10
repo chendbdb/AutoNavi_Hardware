@@ -111,8 +111,64 @@ a:focus-visible, .sample:focus-visible { outline-color: #1756c6; }
 .download-note { display: flex; flex-wrap: wrap; gap: .4rem 1rem; align-items: center; color: var(--muted); }
 .updates { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .release-link { margin-top: .65rem; }
+.guide-grid, .logic-grid, .signal-flow {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+.guide-step {
+  display: flex;
+  flex-direction: column;
+  padding: clamp(1rem, 2vw, 1.45rem);
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 1.5rem;
+}
+.guide-step p, .guide-step li { color: var(--muted); }
+.guide-step ol { margin-bottom: 1rem; }
+.guide-step figure { margin: auto auto 0; padding-top: .75rem; width: min(100%, 19rem); }
+.guide-step figure a { display: block; border-radius: 1rem; }
+.guide-step img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--wash);
+}
+.guide-step figcaption { margin-top: .5rem; color: var(--muted); text-align: center; font-size: .86rem; }
+.signal-flow {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1rem;
+  counter-reset: device;
+}
+.signal-flow li {
+  position: relative;
+  margin: 0;
+  padding: .95rem 1rem .95rem 3.25rem;
+  color: #132645;
+  background: #e6efff;
+  border-radius: 1rem;
+  counter-increment: device;
+}
+.signal-flow li::before {
+  content: counter(device);
+  position: absolute;
+  inset: 1rem auto auto .95rem;
+  width: 1.65rem;
+  height: 1.65rem;
+  line-height: 1.65rem;
+  border-radius: 50%;
+  text-align: center;
+  color: #fff;
+  background: var(--accent);
+}
+.signal-flow strong, .signal-flow span { display: block; }
+.signal-flow span { color: var(--muted); font-size: .9rem; }
 @media (max-width: 780px) {
   .product-hero { grid-template-columns: 1fr; }
   .hero-preview { justify-self: start; }
   .updates { grid-template-columns: 1fr; }
+  .guide-grid, .logic-grid, .signal-flow { grid-template-columns: 1fr; }
 }

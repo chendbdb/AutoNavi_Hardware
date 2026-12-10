@@ -5,11 +5,11 @@
 | 方案 | 安装与下载 | 源码与说明 |
 | --- | --- | --- |
 | 9.1 内置蓝牙红绿灯版 | [现有 APK](https://github.com/chendbdb/AutoNavi_Hardware/releases/download/gg/9.1.apk) · [加速](https://ghfast.top/https://github.com/chendbdb/AutoNavi_Hardware/releases/download/gg/9.1.apk) | [9.1 构建说明](amap-auto-9.1-minimal-integrated-ble/README.md) |
-| 9.5 原版 + 红绿灯转发 App | [v1.4.2 官网直链](https://0tttt.com/files/v1.4.2/AMap-BLE-Bridge-C3-v1.4.2.apk) · [加速](https://ghfast.top/https://github.com/chendbdb/AutoNavi_Hardware/releases/download/v1.4.2/AMap-BLE-Bridge-C3-v1.4.2.apk) | [安装、试灯和构建说明](android-amap-ble-bridge/README.md) |
+| 9.5 原版 + 红绿灯转发 App | [v1.4.3 官网直链](https://0tttt.com/files/v1.4.3/AMap-BLE-Bridge-C3-v1.4.3.apk) · [GitHub 下载](https://github.com/chendbdb/AutoNavi_Hardware/releases/download/v1.4.3/AMap-BLE-Bridge-C3-v1.4.3.apk) | [官网图文教程](https://0tttt.com/#troubleshooting) · [安装、试灯和构建说明](android-amap-ble-bridge/README.md) |
 | ESP32-C3 固件 | [v1.4.2 官网直链](https://0tttt.com/files/v1.4.2/esp32c3-v1.4.2.merged.bin) · [加速](https://ghfast.top/https://github.com/chendbdb/AutoNavi_Hardware/releases/download/v1.4.2/esp32c3-v1.4.2.merged.bin) | [固件说明](esp32c3-traffic-light/README.md) · [接线图](esp32c3-traffic-light/WIRING.md) |
 | 独立 USB 烧录工具 | [v1.0.10 官网直链](https://0tttt.com/files/v1.4.2/TrafficLightFirmwareFlasher-v1.0.10.apk) · [加速](https://ghfast.top/https://github.com/chendbdb/AutoNavi_Hardware/releases/download/v1.4.2/TrafficLightFirmwareFlasher-v1.0.10.apk) | 内置 C3 v1.4.2 · [官网接线图](https://0tttt.com/wiring.html) |
 
-[v1.4.2 更新说明](RELEASE-v1.4.2.md) · [v1.3.3 订正版说明](RELEASE-v1.3.3.md) · [v1.3.2 更新说明](RELEASE-v1.3.2.md)
+[v1.4.3 更新说明](RELEASE-v1.4.3.md) · [v1.4.2 更新说明](RELEASE-v1.4.2.md) · [v1.3.3 订正版说明](RELEASE-v1.3.3.md)
 
 ## 9.1 内置蓝牙红绿灯版
 
@@ -17,7 +17,9 @@
 
 ## 9.5 原版 + 转发 App
 
-安装高德官网发布的 9.5 和独立转发 App。打开转发 App，允许蓝牙扫描所需的权限，点「启动桥接」。连接 ESP32-C3 后打开高德开始导航或巡航。现有实机记录确认原版 9.5 可发送标准单灯倒计时，能否收到取决于导航场景和路口数据覆盖。
+在同一台 Android 设备安装高德官网发布的 9.5 和独立转发 App。先点「启动桥接」并允许蓝牙权限。连接 ESP32-C3 后，点击首页的「打开高德地图车机版」，在高德中开始导航或巡航。现有实机记录确认原版 9.5 可发送标准单灯倒计时，能否收到取决于导航场景和路口数据覆盖。
+
+高德通过 Android 广播发送灯态，转发 App 解析后通过 BLE 发给 C3，由 C3 驱动三色灯和数码管。首页底部的「设置」用于选择数码管、调音量和亮度，「固件烧录」用于检测芯片及写入固件。[车机版使用逻辑](https://0tttt.com/#logic) · [广播字段与实测示例](https://0tttt.com/broadcast.html)
 
 ## ESP32-C3 固件
 

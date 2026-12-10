@@ -1,5 +1,10 @@
 <resources>
-    <string name="button_flasher">USB 烧录 ESP32-C3</string>
+    <string name="button_flasher">固件烧录</string>
+    <string name="button_settings">设置</string>
+    <string name="button_back_home">返回首页</string>
+    <string name="button_open_amap">打开高德地图车机版</string>
+    <string name="amap_unavailable">无法打开高德地图车机版，请确认已安装并启用</string>
+    <string name="device_settings_waiting">连接设备后同步设置</string>
     <string name="app_name">高德信号灯 BLE 桥接</string>
     <string name="header_eyebrow">AMAP  ·  BLE BRIDGE</string>
     <string name="header_title">高德信号灯桥接</string>

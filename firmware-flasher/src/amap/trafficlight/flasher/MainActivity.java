@@ -1,6 +1,7 @@
 package amap.trafficlight.flasher;
 
 import android.Manifest;
+import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.PendingIntent;
@@ -50,6 +51,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public final class MainActivity extends Activity {
+    public static final String EXTRA_OPENED_FROM_BRIDGE = "amap.trafficlight.flasher.OPENED_FROM_BRIDGE";
     private static final String BUILT_IN_C3_NAME = "内置 C3 v1.4.2 · 音量与亮度";
     private static final String USB_PERMISSION = "amap.trafficlight.flasher.USB_PERMISSION";
     private static final int PICK_FIRMWARE = 1;
@@ -63,6 +65,7 @@ public final class MainActivity extends Activity {
     private final List<UsbSerialDriver> devices = new ArrayList<>();
     private UsbManager usbManager;
     private Spinner devicePicker;
+    private Button back;
     private Button selectC3;
     private Button selectFile;
     private Button refresh;
@@ -99,6 +102,7 @@ public final class MainActivity extends Activity {
     };
 
     @Override
+    @SuppressLint("UnspecifiedRegisterReceiverFlag") // The fallback only runs before API 33.
     public void onCreate(Bundle state) {
         super.onCreate(state);
         usbManager = (UsbManager) getSystemService(USB_SERVICE);
@@ -165,6 +169,15 @@ public final class MainActivity extends Activity {
         page.setPadding(dp(20), dp(22), dp(20), dp(24));
         scroll.addView(page);
 
+        boolean openedFromBridge = getIntent().getBooleanExtra(EXTRA_OPENED_FROM_BRIDGE, false);
+        if (openedFromBridge) {
+            back = button("返回首页", false);
+            back.setOnClickListener(view -> onBackPressed());
+            LinearLayout.LayoutParams backLayout = new LinearLayout.LayoutParams(-2, -2);
+            backLayout.bottomMargin = dp(12);
+            page.addView(back, backLayout);
+        }
+
         LinearLayout header = vertical();
         header.setPadding(dp(20), dp(20), dp(20), dp(20));
         header.setBackground(surface(INK, 0, 18));
@@ -172,7 +185,7 @@ public final class MainActivity extends Activity {
         add(header, label("ESP32-C3 · USB OTG" + versionLabel(), 14, 0xffade9d2, false), 7);
         page.addView(header);
 
-        if (checkSelfPermission(Manifest.permission.RECEIVE_BOOT_COMPLETED)
+        if (!openedFromBridge && checkSelfPermission(Manifest.permission.RECEIVE_BOOT_COMPLETED)
                 == PackageManager.PERMISSION_GRANTED) {
             addBootSettings(page);
         }
@@ -528,6 +541,7 @@ public final class MainActivity extends Activity {
     }
 
     private void updateButtons() {
+        if (back != null) back.setEnabled(!busy);
         devicePicker.setEnabled(!busy);
         refresh.setEnabled(!busy);
         detect.setEnabled(!busy && !devices.isEmpty());
