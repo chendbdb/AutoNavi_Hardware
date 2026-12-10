@@ -16,9 +16,27 @@ class DualDigitDisplay {
     pinMode(SDI, OUTPUT);
     pinMode(SCLK, OUTPUT);
     pinMode(LOAD, OUTPUT);
+    lastValue = -3;
     show(-2);
   }
 
+  // The module exposes no OE pin. Latch an all-off frame for the off interval.
+  void refresh(int seconds, bool mirrored, uint8_t brightness) {
+    if (brightness == 0 || seconds == -2) {
+      show(-2);
+    } else if (brightness >= 100) {
+      show(seconds, mirrored);
+    } else {
+      constexpr uint16_t periodUs = 6000;
+      const uint16_t onUs = periodUs * brightness / 100;
+      show(seconds, mirrored);
+      delayMicroseconds(onUs);
+      show(-2);
+      delayMicroseconds(periodUs - onUs);
+    }
+  }
+
+ private:
   // -2 blanks both digits; -1 and values over 99 show two dashes.
   void show(int seconds, bool mirrored = false) {
     if (seconds == lastValue && mirrored == lastMirrored) return;
@@ -48,7 +66,6 @@ class DualDigitDisplay {
     delayMicroseconds(5);
   }
 
- private:
   int lastValue = -3;
   bool lastMirrored = false;
 

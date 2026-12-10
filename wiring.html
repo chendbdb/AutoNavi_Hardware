@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="ESP32-C3 三只 LED、两位 74HC595 数码管和 GPIO3 无源蜂鸣器接线。">
+  <meta name="description" content="ESP32-C3 三灯、74HC595 或五线直驱数码管及无源蜂鸣器接线。">
   <title>ESP32-C3 接线图 · 高德蓝牙红绿灯</title>
   <link rel="stylesheet" href="./docs.css?v=1.3.2">
 </head>
@@ -13,6 +13,7 @@
       <a class="brand" href="./">高德蓝牙红绿灯</a>
       <nav aria-label="文档目录">
         <a href="#original">接线图</a>
+        <a href="#direct">五线直驱</a>
         <a href="#display">显示规则</a>
         <a href="./#flasher">下载与烧录</a>
         <a href="./broadcast.html">高德广播报文</a>
@@ -21,10 +22,10 @@
     <main id="top">
       <header class="hero">
         <h1>ESP32-C3 接线图</h1>
-        <p>三只主灯、两位 74HC595 数码管和可选 GPIO3 无源蜂鸣器。</p>
+        <p>C3 v1.4.2 支持三只主灯、两种数码管和可选 GPIO3 无源蜂鸣器。</p>
       </header>
       <section id="original">
-        <h2>三灯与两位数码管</h2>
+        <h2>三灯与两位 74HC595</h2>
         <pre class="sample" tabindex="0"><code>ESP32-C3                        外接器件
 GPIO0 ─── 330 Ω ──── 红 LED ─────┐
 GPIO1 ─── 330 Ω ──── 黄 LED ─────┤
@@ -51,6 +52,17 @@ GPIO9 ────────────────────────�
         <p>图中为默认共阴接法。使用共阳 LED 模块时，公共阳极接 3.3 V，各路阴极经限流电阻接对应 GPIO，再在转发 App 选择「接 3.3 V（共阳）」。</p>
         <p>GPIO2、GPIO8 和 GPIO9 是启动配置脚。外接电路影响上电或进入下载模式时，先断开相关信号，再复位或进入下载模式。</p>
       </section>
+      <section id="direct">
+        <h2>五线直驱数码管</h2>
+        <pre class="sample" tabindex="0"><code>数码管线号   ESP32-C3
+5            GPIO5
+6            GPIO6
+7            GPIO7
+8            GPIO8
+9            GPIO9</code></pre>
+        <p>使用本项目对应段码的五线直驱模块，按模块电路配置限流。两种数码管共用 GPIO7–9，接线时只接其中一种。</p>
+        <p>固件默认使用 74HC595。第一次配置直驱时，可先拔下显示模块，在转发 App 的「设备 → 数码管类型」选「五线直驱」，等设置同步后断电接屏。</p>
+      </section>
       <section id="buzzer">
         <h2>无源蜂鸣器</h2>
         <p>GPIO3 输出 PWM。两脚电磁式蜂鸣器使用三极管或 MOSFET 驱动，并在线圈两端反向并联续流二极管。按器件额定电压供电，与 C3 共地。压电式蜂鸣器按器件规格选择驱动电路。</p>
@@ -60,9 +72,10 @@ GPIO9 ────────────────────────�
         <ul>
           <li>等待蓝牙时，红、黄、绿每 0.5 秒轮流亮。连接后收到灯态前，三灯和数码管熄灭。</li>
           <li>巡航收到有效直行灯时，三灯和数码管同步使用直行灯态。直行缺失时使用报文代表灯。秒数本地递减，新广播到达时校正。</li>
-          <li>显示 00–99 秒。超过 99 秒或未收到有效秒数时显示 <code>--</code>。本地倒计时到零后显示 <code>00</code>，等下一条灯态。</li>
+          <li>74HC595 显示 00–99 秒。五线直驱显示 00–199 秒，百位为固定的 1。超出显示范围或未收到有效秒数时显示 <code>--</code>。本地倒计时到零后显示 <code>00</code>，等下一条灯态。</li>
           <li>连续 8 秒无有效消息、蓝牙断开，或收到清除指令时，清除旧灯态并熄屏。蓝牙断开后恢复三灯循环。</li>
         </ul>
+        <p>转发 App 的「设备」区域可调节数码管亮度和蜂鸣器音量，两项均为 0–100%。水平镜像适用于 74HC595。</p>
         <p>串口检查使用 115200 波特率和换行结尾。例如发送 <code>TL1,1,R,18</code>，会点亮红灯并从 18 开始倒数。</p>
       </section>
       <footer><a href="./">返回首页</a><a href="#top">返回顶部</a></footer>

@@ -56,6 +56,8 @@ public final class BridgeService extends Service {
     private BluetoothGattCharacteristic cruiseCharacteristic;
     private BluetoothGattCharacteristic settingsCharacteristic;
     private boolean supportsOptions;
+    private boolean supportsDisplayType;
+    private boolean supportsLevels;
     private SharedPreferences settings;
     private boolean settingsPending;
     private int settingsAttempts;
@@ -67,8 +69,10 @@ public final class BridgeService extends Service {
     private final SharedPreferences.OnSharedPreferenceChangeListener settingsListener = (prefs, key) -> {
         boolean deviceSetting = BridgeConfig.BUZZER_ENABLED.equals(key) ||
                 (supportsOptions && (BridgeConfig.TEN_SECOND_BEEP.equals(key)
-                        || BridgeConfig.MIRROR_DISPLAY.equals(key) || BridgeConfig.COMMON_ANODE.equals(key)));
-        if (deviceSetting && settingsCharacteristic != null) {
+                        || BridgeConfig.MIRROR_DISPLAY.equals(key) || BridgeConfig.COMMON_ANODE.equals(key)
+                        || BridgeConfig.DIRECT_DISPLAY.equals(key)));
+        boolean levelSetting = BridgeConfig.BUZZER_VOLUME.equals(key) || BridgeConfig.DISPLAY_BRIGHTNESS.equals(key);
+        if ((deviceSetting || (supportsLevels && levelSetting)) && settingsCharacteristic != null) {
             queueDeviceSettings();
         }
     };
@@ -105,6 +109,8 @@ public final class BridgeService extends Service {
                 cruiseCharacteristic = null;
                 settingsCharacteristic = null;
                 supportsOptions = false;
+                supportsDisplayType = false;
+                supportsLevels = false;
                 settingsPending = false;
                 deviceSettingsStatus = null;
                 writeInFlight = false;
@@ -128,7 +134,16 @@ public final class BridgeService extends Service {
                     ? null : service.getCharacteristic(BridgeConfig.COMMAND_UUID);
             cruiseCharacteristic = service == null ? null
                     : service.getCharacteristic(UUID.fromString(CruiseLights.CHARACTERISTIC_UUID));
-            settingsCharacteristic = service == null ? null : service.getCharacteristic(BridgeConfig.OPTIONS_UUID);
+            settingsCharacteristic = service == null ? null
+                    : service.getCharacteristic(BridgeConfig.LEVEL_OPTIONS_UUID);
+            supportsLevels = settingsCharacteristic != null;
+            if (!supportsLevels && service != null) {
+                settingsCharacteristic = service.getCharacteristic(BridgeConfig.DISPLAY_OPTIONS_UUID);
+            }
+            supportsDisplayType = settingsCharacteristic != null;
+            if (!supportsDisplayType && service != null) {
+                settingsCharacteristic = service.getCharacteristic(BridgeConfig.OPTIONS_UUID);
+            }
             supportsOptions = settingsCharacteristic != null;
             if (!supportsOptions && service != null) {
                 settingsCharacteristic = service.getCharacteristic(BridgeConfig.BUZZER_UUID);
@@ -156,7 +171,17 @@ public final class BridgeService extends Service {
                 if (status != BluetoothGatt.GATT_SUCCESS) {
                     retryDeviceSettings();
                 } else if (!settingsPending) {
-                    deviceSettingsStatus = supportsOptions ? "设备设置已同步" : "旧固件仅同步蜂鸣器总开关，请更新 C3 固件";
+                    if (supportsLevels) {
+                        deviceSettingsStatus = "设备设置已同步";
+                    } else if (supportsDisplayType) {
+                        deviceSettingsStatus = "已有设置已同步。调节音量和亮度需 C3 v1.4.2";
+                    } else if (!supportsOptions) {
+                        deviceSettingsStatus = "旧固件仅同步蜂鸣器总开关，请更新 C3 固件";
+                    } else if (settings.getBoolean(BridgeConfig.DIRECT_DISPLAY, false)) {
+                        deviceSettingsStatus = "五线直驱需要 C3 v1.4.1 或更新固件";
+                    } else {
+                        deviceSettingsStatus = "设备设置已同步。切换数码管类型需更新 C3 固件";
+                    }
                 }
             }
             if (status != BluetoothGatt.GATT_SUCCESS) {
@@ -298,6 +323,8 @@ public final class BridgeService extends Service {
         cruiseCharacteristic = null;
         settingsCharacteristic = null;
         supportsOptions = false;
+        supportsDisplayType = false;
+        supportsLevels = false;
         settingsPending = false;
         deviceSettingsStatus = null;
         writeInFlight = false;
@@ -343,8 +370,8 @@ public final class BridgeService extends Service {
         if (settingsPending) {
             settingsPending = false;
             settingsAttempts++;
-            byte flags = BridgeConfig.deviceOptions(settings, supportsOptions);
-            if (!startWrite(settingsCharacteristic, new byte[]{flags})) retryDeviceSettings();
+            byte[] options = BridgeConfig.deviceOptions(settings, settingsCharacteristic.getUuid());
+            if (!startWrite(settingsCharacteristic, options)) retryDeviceSettings();
             if (writeInFlight || settingsPending) return;
         }
         if (pendingCommand == null) return;

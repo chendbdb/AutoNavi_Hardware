@@ -108,6 +108,17 @@
                 android:textColor="#455670"
                 android:textSize="13sp" />
 
+            <TextView
+                android:id="@+id/volume_label"
+                style="@style/BridgeSettingHint"
+                android:labelFor="@id/volume_level"
+                android:text="蜂鸣器音量" />
+            <SeekBar
+                android:id="@+id/volume_level"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp" />
+
             <Switch
                 android:id="@+id/switch_ten_second_beep"
                 style="@style/BridgeSettingSwitch"
@@ -115,12 +126,52 @@
             <TextView style="@style/BridgeSettingHint"
                 android:text="在 30、20、10 秒等整十秒短鸣一次，受蜂鸣器总开关控制。" />
 
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:labelFor="@id/display_type"
+                android:text="数码管类型"
+                android:textColor="#17243A"
+                android:textSize="16sp" />
+            <RadioGroup
+                android:id="@+id/display_type"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+                <RadioButton
+                    android:id="@+id/display_shift_register"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="44dp"
+                    android:text="74HC595 两位数码管（SDI / SCLK / LOAD）" />
+                <RadioButton
+                    android:id="@+id/display_direct"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="44dp"
+                    android:text="五线直驱数码管（GPIO5–9）" />
+            </RadioGroup>
+            <TextView style="@style/BridgeSettingHint"
+                android:text="按接线选择其中一种。五线直驱需要 C3 v1.4.1，支持 00–199。" />
+
+            <TextView
+                android:id="@+id/brightness_label"
+                style="@style/BridgeSettingHint"
+                android:labelFor="@id/brightness_level"
+                android:text="数码管亮度" />
+            <SeekBar
+                android:id="@+id/brightness_level"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp" />
+
             <Switch
                 android:id="@+id/switch_mirror_display"
                 style="@style/BridgeSettingSwitch"
                 android:text="数码管水平镜像" />
             <TextView style="@style/BridgeSettingHint"
-                android:text="用于挡风玻璃反射观看。" />
+                android:text="74HC595 模式可开启，用于挡风玻璃反射观看。" />
 
             <TextView
                 android:layout_width="match_parent"

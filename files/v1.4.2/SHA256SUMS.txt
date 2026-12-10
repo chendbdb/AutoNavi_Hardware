@@ -1,0 +1,3 @@
+e5a90bc99465f93a69a1375c1ee83332d1755b3c5dc01fbf02165dc2503fac79  AMap-BLE-Bridge-C3-v1.4.2.apk
+0d8d3dfa7eb13835d665cf1439494bffdeeb50d52ca5806dcadcc7da5c4679a5  esp32c3-v1.4.2.merged.bin
+131d2c3576df59aaaba6dd11309b717f0e5fd17153490b7f04a2f1c4ef60681c  TrafficLightFirmwareFlasher-v1.0.10.apk

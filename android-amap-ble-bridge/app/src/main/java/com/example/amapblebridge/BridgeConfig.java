@@ -22,19 +22,39 @@ public final class BridgeConfig {
     public static final String SETTINGS = "bridge_settings";
     public static final String BUZZER_ENABLED = "buzzer_enabled";
     static final UUID OPTIONS_UUID = UUID.fromString("7d9b0005-9f30-4b51-9d4f-7a1b3e1a0001");
+    static final UUID DISPLAY_OPTIONS_UUID =
+            UUID.fromString("7d9b0006-9f30-4b51-9d4f-7a1b3e1a0001");
+    static final UUID LEVEL_OPTIONS_UUID =
+            UUID.fromString("7d9b0007-9f30-4b51-9d4f-7a1b3e1a0001");
+    static final String BUZZER_VOLUME = "buzzer_volume";
+    static final String DISPLAY_BRIGHTNESS = "display_brightness";
+    static final int MAX_LEVEL = 100;
+    static final String DIRECT_DISPLAY = "direct_display";
     static final String TEN_SECOND_BEEP = "ten_second_beep";
     static final String MIRROR_DISPLAY = "mirror_display";
     static final String COMMON_ANODE = "common_anode";
     static final String AUTO_START = "auto_start";
 
-    static byte deviceOptions(SharedPreferences settings, boolean supportsOptions) {
+    static byte[] deviceOptions(SharedPreferences settings, UUID characteristic) {
+        boolean supportsLevels = LEVEL_OPTIONS_UUID.equals(characteristic);
+        boolean supportsDisplayType = supportsLevels || DISPLAY_OPTIONS_UUID.equals(characteristic);
+        boolean supportsOptions = supportsDisplayType || OPTIONS_UUID.equals(characteristic);
         int flags = settings.getBoolean(BUZZER_ENABLED, true) ? 1 : 0;
         if (supportsOptions) {
             if (settings.getBoolean(TEN_SECOND_BEEP, false)) flags |= 1 << 1;
             if (settings.getBoolean(MIRROR_DISPLAY, false)) flags |= 1 << 2;
             if (settings.getBoolean(COMMON_ANODE, false)) flags |= 1 << 3;
         }
-        return (byte) flags;
+        if (supportsDisplayType && settings.getBoolean(DIRECT_DISPLAY, false)) flags |= 1 << 4;
+        if (supportsLevels) {
+            return new byte[]{(byte) flags, (byte) level(settings, BUZZER_VOLUME),
+                    (byte) level(settings, DISPLAY_BRIGHTNESS)};
+        }
+        return new byte[]{(byte) flags};
+    }
+
+    static int level(SharedPreferences settings, String key) {
+        return Math.max(0, Math.min(MAX_LEVEL, settings.getInt(key, MAX_LEVEL)));
     }
 
     public static final String ACTION_STATE = "com.example.amapblebridge.STATE";

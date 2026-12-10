@@ -8,6 +8,7 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
 #include "DiagnosticConsole.h"
+#include "DirectDigitDisplay.h"
 #include "DualDigitDisplay.h"
 #include "TrafficMessage.h"
 
@@ -17,11 +18,16 @@ constexpr uint8_t GREEN_PIN = 2;
 constexpr uint8_t BUZZER_PIN = 3;
 constexpr int BUZZER_COUNTDOWN_SECONDS = 5;
 constexpr uint8_t BUZZER_RESOLUTION = 8;
+constexpr uint8_t MAX_LEVEL = 100;
+constexpr uint16_t DEFAULT_LEVELS = (MAX_LEVEL << 8) | MAX_LEVEL;
+constexpr uint8_t MAX_BUZZER_DUTY = 52;
 constexpr uint8_t BUZZER_ENABLED = 1 << 0;
 constexpr uint8_t TEN_SECOND_BEEP = 1 << 1;
 constexpr uint8_t MIRROR_DISPLAY = 1 << 2;
 constexpr uint8_t COMMON_ANODE = 1 << 3;
-constexpr uint8_t VALID_OPTIONS = BUZZER_ENABLED | TEN_SECOND_BEEP | MIRROR_DISPLAY | COMMON_ANODE;
+constexpr uint8_t DIRECT_DISPLAY = 1 << 4;
+constexpr uint8_t LEGACY_OPTIONS = BUZZER_ENABLED | TEN_SECOND_BEEP | MIRROR_DISPLAY | COMMON_ANODE;
+constexpr uint8_t VALID_OPTIONS = LEGACY_OPTIONS | DIRECT_DISPLAY;
 constexpr uint32_t TIMEOUT_MS = 8000;
 constexpr char DEVICE_NAME[] = "AMAP-TRAFFIC-LIGHT";
 constexpr char SERVICE_UUID[] = "7d9b0001-9f30-4b51-9d4f-7a1b3e1a0001";
@@ -29,6 +35,8 @@ constexpr char COMMAND_UUID[] = "7d9b0002-9f30-4b51-9d4f-7a1b3e1a0001";
 constexpr char CRUISE_UUID[] = "7d9b0003-9f30-4b51-9d4f-7a1b3e1a0001";
 constexpr char BUZZER_UUID[] = "7d9b0004-9f30-4b51-9d4f-7a1b3e1a0001";
 constexpr char OPTIONS_UUID[] = "7d9b0005-9f30-4b51-9d4f-7a1b3e1a0001";
+constexpr char DISPLAY_OPTIONS_UUID[] = "7d9b0006-9f30-4b51-9d4f-7a1b3e1a0001";
+constexpr char LEVEL_OPTIONS_UUID[] = "7d9b0007-9f30-4b51-9d4f-7a1b3e1a0001";
 
 struct BuzzerNote {
   uint16_t frequencyHz;
@@ -45,9 +53,14 @@ uint32_t buzzerStepEndsAt = 0;
 Preferences preferences;
 bool preferencesReady = false;
 uint8_t savedOptions = BUZZER_ENABLED;
+uint16_t savedLevels = DEFAULT_LEVELS;
+bool buzzerToneActive = false;
+uint8_t buzzerVolume = MAX_LEVEL;
 
 DiagnosticConsole console;
-DualDigitDisplay display;
+DualDigitDisplay shiftDisplay;
+DirectDigitDisplay directDisplay;
+bool useDirectDisplay = false;
 BLEServer* server = nullptr;
 StaticSemaphore_t mutexStorage;
 SemaphoreHandle_t signalMutex;
@@ -57,6 +70,8 @@ struct SignalState {
   bool active = false;
   bool restartAdvertising = false;
   uint8_t options = BUZZER_ENABLED;
+  uint8_t volume = MAX_LEVEL;
+  uint8_t brightness = MAX_LEVEL;
   uint32_t linkRevision = 0;
   uint32_t connectedAt = 0;
   uint32_t disconnectedAt = 0;
@@ -111,15 +126,32 @@ class BuzzerCallbacks final : public BLECharacteristicCallbacks {
 };
 
 class OptionsCallbacks final : public BLECharacteristicCallbacks {
+ public:
+  explicit OptionsCallbacks(uint8_t writableOptions, bool includesLevels = false)
+      : writableOptions(writableOptions), includesLevels(includesLevels) {}
+
   void onWrite(BLECharacteristic* characteristic) override {
     const auto value = characteristic->getValue();
-    if (value.length() != 1) return;
+    if (value.length() != (includesLevels ? 3 : 1)) return;
     const uint8_t options = static_cast<uint8_t>(value[0]);
-    if (options & ~VALID_OPTIONS) return;
+    if (options & ~writableOptions) return;
+    const uint8_t volume = includesLevels ? static_cast<uint8_t>(value[1]) : MAX_LEVEL;
+    const uint8_t brightness = includesLevels ? static_cast<uint8_t>(value[2]) : MAX_LEVEL;
+    if (volume > MAX_LEVEL || brightness > MAX_LEVEL) return;
     xSemaphoreTake(signalMutex, portMAX_DELAY);
-    if (state.connected) state.options = options;
+    if (state.connected) {
+      state.options = (state.options & ~writableOptions) | options;
+      if (includesLevels) {
+        state.volume = volume;
+        state.brightness = brightness;
+      }
+    }
     xSemaphoreGive(signalMutex);
   }
+
+ private:
+  const uint8_t writableOptions;
+  const bool includesLevels;
 };
 
 class CommandCallbacks final : public BLECharacteristicCallbacks {
@@ -182,12 +214,14 @@ void readSerialMessages() {
   }
 }
 
+uint8_t buzzerDuty() {
+  return (MAX_BUZZER_DUTY * buzzerVolume + 50) / MAX_LEVEL;
+}
+
 void setBuzzerPitch(uint16_t frequencyHz) {
-  if (!buzzerReady) return;
   ledcWrite(BUZZER_PIN, 0);
-  if (frequencyHz && ledcChangeFrequency(BUZZER_PIN, frequencyHz, BUZZER_RESOLUTION)) {
-    ledcWrite(BUZZER_PIN, 52);
-  }
+  buzzerToneActive = frequencyHz && ledcChangeFrequency(BUZZER_PIN, frequencyHz, BUZZER_RESOLUTION);
+  if (buzzerToneActive) ledcWrite(BUZZER_PIN, buzzerDuty());
 }
 
 void updateBuzzer(const SignalState& snapshot, char color, int seconds, uint32_t now) {
@@ -205,13 +239,18 @@ void updateBuzzer(const SignalState& snapshot, char color, int seconds, uint32_t
   previousSeconds = seconds;
   if (!buzzerReady) return;
   if (!(snapshot.options & BUZZER_ENABLED)) {
-    if (nextBuzzerNote || countdownPlaying) setBuzzerPitch(0);
+    if (buzzerToneActive) setBuzzerPitch(0);
     nextBuzzerNote = nullptr;
     if (!snapshot.connected || now - snapshot.connectedAt >= 400) {
       playedLinkRevision = snapshot.linkRevision;
     }
     countdownPlaying = wasCountingDown = false;
     return;
+  }
+
+  if (buzzerVolume != snapshot.volume) {
+    buzzerVolume = snapshot.volume;
+    if (buzzerToneActive) ledcWrite(BUZZER_PIN, buzzerDuty());
   }
 
   // Let the app synchronize its saved mute setting before the connection sound.
@@ -256,6 +295,12 @@ void updateBuzzer(const SignalState& snapshot, char color, int seconds, uint32_t
   wasCountingDown = countingDown;
 }
 
+void configureDisplay(bool direct) {
+  directDisplay.releasePins();
+  if (!direct) shiftDisplay.begin();
+  useDirectDisplay = direct;
+}
+
 void setup() {
   console.begin();
   signalMutex = xSemaphoreCreateMutexStatic(&mutexStorage);
@@ -263,7 +308,10 @@ void setup() {
   if (preferencesReady) {
     const uint8_t fallback = preferences.getBool("enabled", true) ? BUZZER_ENABLED : 0;
     savedOptions = preferences.getUChar("options", fallback) & VALID_OPTIONS;
+    savedLevels = preferences.getUShort("levels", DEFAULT_LEVELS);
   }
+  state.volume = min(static_cast<uint8_t>(savedLevels), MAX_LEVEL);
+  state.brightness = min(static_cast<uint8_t>(savedLevels >> 8), MAX_LEVEL);
   state.options = savedOptions;
   for (uint8_t pin : {RED_PIN, YELLOW_PIN, GREEN_PIN}) {
     gpio_set_level(static_cast<gpio_num_t>(pin), (savedOptions & COMMON_ANODE) != 0);
@@ -272,7 +320,7 @@ void setup() {
   pinMode(BUZZER_PIN, OUTPUT);
   digitalWrite(BUZZER_PIN, LOW);
   buzzerReady = ledcAttach(BUZZER_PIN, 1319, BUZZER_RESOLUTION);
-  display.begin();
+  configureDisplay(savedOptions & DIRECT_DISPLAY);
   BLEDevice::init(DEVICE_NAME);
   server = BLEDevice::createServer();
   server->setCallbacks(new ServerCallbacks());
@@ -288,7 +336,13 @@ void setup() {
   buzzer->setCallbacks(new BuzzerCallbacks());
   BLECharacteristic* options = service->createCharacteristic(
       OPTIONS_UUID, BLECharacteristic::PROPERTY_WRITE);
-  options->setCallbacks(new OptionsCallbacks());
+  options->setCallbacks(new OptionsCallbacks(LEGACY_OPTIONS));
+  BLECharacteristic* displayOptions = service->createCharacteristic(
+      DISPLAY_OPTIONS_UUID, BLECharacteristic::PROPERTY_WRITE);
+  displayOptions->setCallbacks(new OptionsCallbacks(VALID_OPTIONS));
+  BLECharacteristic* levelOptions = service->createCharacteristic(
+      LEVEL_OPTIONS_UUID, BLECharacteristic::PROPERTY_WRITE);
+  levelOptions->setCallbacks(new OptionsCallbacks(VALID_OPTIONS, true));
   service->start();
   BLEAdvertising* advertising = BLEDevice::getAdvertising();
   advertising->addServiceUUID(SERVICE_UUID);
@@ -296,7 +350,7 @@ void setup() {
   advertising->setMinPreferred(0x06);
   advertising->setMaxPreferred(0x12);
   advertising->start();
-  console.println("BLE ready: AMAP-TRAFFIC-LIGHT; LEDs R=0 Y=1 G=2; SDI=7 SCLK=8 LOAD=9; BUZZER=3");
+  console.println("BLE ready: AMAP-TRAFFIC-LIGHT; LEDs R=0 Y=1 G=2; 74HC595=7/8/9; direct display=5/6/7/8/9; BUZZER=3");
   console.println("Serial test at 115200 baud: TL1,1,R,18 followed by newline.");
 }
 
@@ -330,9 +384,17 @@ void loop() {
     if (preferencesReady) preferences.putUChar("options", snapshot.options);
     savedOptions = snapshot.options;
   }
+  const uint16_t levels = (static_cast<uint16_t>(snapshot.brightness) << 8) | snapshot.volume;
+  if (levels != savedLevels) {
+    if (preferencesReady) preferences.putUShort("levels", levels);
+    savedLevels = levels;
+  }
   updateBuzzer(snapshot, color, seconds, now);
   writeLights(color, visible, !(snapshot.options & COMMON_ANODE));
-  display.show(seconds, snapshot.options & MIRROR_DISPLAY);
+  const bool direct = snapshot.options & DIRECT_DISPLAY;
+  if (direct != useDirectDisplay) configureDisplay(direct);
+  if (direct) directDisplay.scan(seconds, snapshot.brightness);
+  else shiftDisplay.refresh(seconds, snapshot.options & MIRROR_DISPLAY, snapshot.brightness);
 
   static uint32_t loggedRevision = UINT32_MAX;
   static uint32_t lastLogAt = 0;
@@ -344,5 +406,6 @@ void loop() {
         color, seconds, static_cast<unsigned long>(age));
   }
   if (restart) server->startAdvertising();
-  delay(10);
+  const bool dimming = seconds != -2 && snapshot.brightness > 0 && snapshot.brightness < MAX_LEVEL;
+  delay(direct || dimming ? 1 : 10);
 }
