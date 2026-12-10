@@ -2,6 +2,8 @@
 
 把高德车机版的灯色和倒计时通过 BLE 转发给 ESP32-C3 外接信号灯。
 
+作者 [桃子](#作者与捐赠)
+
 | 方案 | 安装与下载 | 源码与说明 |
 | --- | --- | --- |
 | 9.1 内置蓝牙红绿灯版 | [现有 APK](https://github.com/chendbdb/AutoNavi_Hardware/releases/download/gg/9.1.apk) · [加速](https://ghfast.top/https://github.com/chendbdb/AutoNavi_Hardware/releases/download/gg/9.1.apk) | [9.1 构建说明](amap-auto-9.1-minimal-integrated-ble/README.md) |
@@ -26,3 +28,13 @@
 主红、黄、绿灯分别接 GPIO0、GPIO1、GPIO2。两位 74HC595 模块的 SDI、SCLK、LOAD 分别接 GPIO7、GPIO8、GPIO9。未内置限流的 188 五线直驱数码管接 GPIO5–9，每根线各串 220 Ω。可在转发 App 中选择数码管类型，并调节亮度与蜂鸣器音量。独立烧录工具可开启开机自动启动。
 
 [在线文档](https://0tttt.com/) · [高德广播报文和示例](https://0tttt.com/broadcast.html) · [GitHub Releases](https://github.com/chendbdb/AutoNavi_Hardware/releases)
+
+## 作者与捐赠
+
+项目作者 **桃子**，抖音号 **938017796**。点击二维码可查看原图，用对应 App 扫码。
+
+| 抖音 | 支付宝捐赠 | 微信捐赠 |
+| :---: | :---: | :---: |
+| <a href="files/author/douyin.jpg"><img src="files/author/douyin.jpg" width="140" alt="桃子的抖音二维码"></a> | <a href="files/author/alipay.jpg"><img src="files/author/alipay.jpg" width="140" alt="支付宝捐赠二维码"></a> | <a href="files/author/wechat-pay.jpg"><img src="files/author/wechat-pay.jpg" width="140" alt="微信捐赠二维码"></a> |
+
+[官网作者与捐赠](https://0tttt.com/#author)
