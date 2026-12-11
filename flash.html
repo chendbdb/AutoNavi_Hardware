@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="author" content="桃子">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="通过浏览器和 USB 给 ESP32-C3 烧录高德蓝牙红绿灯固件。">
+  <title>ESP32-C3 网页烧录 · 高德蓝牙红绿灯</title>
+  <link rel="stylesheet" href="./docs.css?v=web-flash">
+  <script type="module" src="./vendor/esp-web-tools/10.5.2/install-button.js"></script>
+</head>
+<body class="product-page">
+  <header class="site-bar">
+    <div class="site-bar-inner">
+      <a class="brand" href="./">高德蓝牙红绿灯</a>
+      <nav aria-label="网站导航">
+        <a href="./#downloads">下载</a>
+        <a href="./wiring.html">接线图</a>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <header class="hero">
+      <h1>ESP32-C3 网页烧录</h1>
+      <p>用电脑上的 Chrome 或 Edge 打开本页，通过 USB 给 ESP32-C3 写入信号灯固件。</p>
+    </header>
+    <section aria-labelledby="firmware-title">
+      <h2 id="firmware-title">信号灯固件 v1.4.2</h2>
+      <p>适用于配备 4 MiB Flash 的 ESP32-C3。烧录会从 <code>0x0</code> 写入整个合并镜像，覆盖板上的原有固件和设置。</p>
+      <ol>
+        <li>用支持数据传输的 USB 线连接开发板，关闭正在占用串口的工具。</li>
+        <li>点击「连接并烧录」，选择开发板的串口，再在弹窗点击「Install」并确认。</li>
+        <li>等待进度完成。若板子没有自动重启，短按一次 RESET。</li>
+      </ol>
+      <div class="actions">
+        <esp-web-install-button manifest="./files/v1.4.2/esp32c3-web-manifest.json">
+          <button type="button" slot="activate" class="button primary flash-button">连接并烧录</button>
+          <span slot="unsupported">当前浏览器无法使用网页烧录。请改用电脑上的 Chrome 或 Edge。</span>
+          <span slot="not-allowed">请通过 <a href="https://0tttt.com/flash.html">HTTPS 烧录页面</a>连接 USB。</span>
+        </esp-web-install-button>
+        <noscript>请启用 JavaScript 后烧录。</noscript>
+      </div>
+    </section>
+    <section aria-labelledby="help-title">
+      <h2 id="help-title">连不上开发板</h2>
+      <p>串口列表中找不到开发板时，先换一根 USB 数据线，或检查板载 USB 转串口芯片的驱动。</p>
+      <p>有串口但连接超时时，按住 BOOT，短按 RESET，再松开 BOOT。重新点击「连接并烧录」，选择进入下载模式后出现的串口。</p>
+      <div class="actions">
+        <a class="button" href="./files/v1.4.2/esp32c3-v1.4.2.merged.bin">下载 C3 合并固件</a>
+        <a class="button" href="./#flasher">Android USB 烧录工具</a>
+      </div>
+    </section>
+    <footer>
+      <a href="./#author">作者 桃子</a>
+      <a href="https://esphome.github.io/esp-web-tools/">烧录组件 ESP Web Tools</a>
+    </footer>
+  </main>
+</body>
+</html>

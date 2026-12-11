@@ -1,0 +1,14 @@
+{
+  "name": "ESP32-C3 信号灯",
+  "version": "1.4.2",
+  "new_install_prompt_erase": true,
+  "new_install_improv_wait_time": 0,
+  "builds": [
+    {
+      "chipFamily": "ESP32-C3",
+      "parts": [
+        { "path": "esp32c3-v1.4.2.merged.bin", "offset": 0 }
+      ]
+    }
+  ]
+}

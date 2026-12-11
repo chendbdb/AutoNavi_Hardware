@@ -77,6 +77,8 @@ footer { display: flex; flex-wrap: wrap; gap: 1.25rem; padding: 1.2rem 0; }
 .download { background: #fff; border-radius: 1.5rem; }
 .button { min-height: 44px; display: inline-flex; align-items: center; padding-inline: 1rem; border-radius: 999px; background: #e9f0fc; }
 .button.primary:hover { background: #103c90; }
+.flash-button { border: 0; cursor: pointer; font: inherit; font-weight: 650; }
+esp-web-install-button:not(:defined) > [slot] { display: none; }
 .button:not(.primary):hover { background: #dce8fc; }
 .protocol, .sample, code { background: var(--wash); color: var(--ink); }
 a:focus-visible, .sample:focus-visible { outline-color: #1756c6; }
